@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LWCMS\Engine;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use RuntimeException;
 
 /** A site loaded from site.json and its collection indexes. Run `lw validate` for full checks. */
@@ -40,6 +42,14 @@ final class Site
 	public function get(string $key, mixed $default = null): mixed
 	{
 		return $this->data[$key] ?? $default;
+	}
+
+	/** The current date in site.timezone, never the server's own zone. */
+	public function today(?DateTimeImmutable $now = null): string
+	{
+		$zone = new DateTimeZone($this->get('timezone', 'UTC'));
+
+		return ($now ?? new DateTimeImmutable())->setTimezone($zone)->format('Y-m-d');
 	}
 
 	/** @return array<string, array<string, mixed>> */

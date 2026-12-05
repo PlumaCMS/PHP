@@ -27,8 +27,8 @@ final class Engine
 			if ($method !== 'GET' && $method !== 'HEAD') {
 				return self::response(405, 'Method not allowed', ['Allow' => 'GET, HEAD']);
 			}
-			$today ??= date('Y-m-d');
 			$site = Site::load($siteDir, $urlOverride);
+			$today ??= $site->today();
 			$renderer = new Renderer($site, $today);
 
 			[$path, $query] = array_pad(explode('?', $uri, 2), 2, '');

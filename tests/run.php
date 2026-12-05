@@ -18,7 +18,7 @@ $put = static function (string $name, string $data) use ($dir): void {
 	file_put_contents("{$dir}/{$name}", $data);
 };
 $put('site.json', json_encode([
-	'specVersion' => '0.1', 'name' => 'S <x>', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en',
+	'specVersion' => '0.1', 'name' => 'S <x>', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'timezone' => 'America/Chicago',
 	'styles' => ['/assets/theme/theme.css'],
 	'navigation' => [['href' => '/'], ['href' => '/blog/'], ['label' => 'bad', 'href' => 'javascript:alert(1)']],
 	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'index' => 'content/blog/index.json']],
@@ -67,6 +67,8 @@ foreach (['/blog/?page=3', '/blog/?page[]=1', '/blog/later', '/blog/draft', '/no
 }
 $leak = $get('/leak/');
 $check('body outside content refused', $leak['status'] === 500 && ! str_contains($leak['body'], 'SECRET') && ! str_contains($leak['body'], $dir));
+$loaded = LWCMS\Engine\Site::load($dir);
+$check('site time zone', $loaded->today(new DateTimeImmutable('2026-12-05 03:00 UTC')) === '2026-12-04');
 $check('post refused', $get('/', 'POST')['status'] === 405);
 $check('head has no body', $get('/', 'HEAD')['body'] === '');
 
