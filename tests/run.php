@@ -201,7 +201,7 @@ $put('site.json', json_encode([
 	],
 ]));
 $home = $get('/')['body'];
-$check('hero', str_contains($home, '<header class="hero"><div class="container"><h1>Big</h1><img src="/sub/assets/h.png"') && substr_count($home, '<h1') === 1 && ! str_contains($home, 'class="banner"'));
+$check('hero', str_contains($home, '<header class="page-hero"><div class="container"><h1>Big</h1><img src="/sub/assets/h.png"') && substr_count($home, '<h1') === 1 && ! str_contains($home, 'class="banner"'));
 $check('sections are not wrapped', str_contains($home, "</header><!-- c -->\n<section class=\"section\"") && ! str_contains($home, 'with-sidebar'));
 $p = $get('/p/')['body'];
 $check('banner', str_contains($p, '<header class="banner"><div class="container"><p class="meta">Lab</p><h1>P &lt;i&gt;</h1>'));
@@ -215,6 +215,18 @@ foreach (['/blog/', '/blog/one', '/blog/tag/git/'] as $uri) {
 foreach (['<section></section>' => true, " <!-- <p> --> <SECTION>x</SECTION>\n" => true, 'a<section></section>' => false, '<section></section><p></p>' => false, '<sections></sections>' => false, '' => false] as $html => $want) {
 	$check("sectioned {$html}", LWCMS\Engine\Renderer::sectioned((string) $html) === $want);
 }
+
+$put('site.json', json_encode([
+	'specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en',
+	'styles' => ['/assets/a.css', 'https://fonts.googleapis.com/css2?family=A:wght@1;2&display=swap', 'https://cdn.example:8443/x.css', 'https://bad host/x.css', "https://x.example;script-src *//y"],
+	'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']],
+]));
+$r = $get('/');
+$csp = $r['headers']['Content-Security-Policy'];
+$check('listed style origins allowed', str_ends_with($csp, "; style-src 'self' https://fonts.googleapis.com https://cdn.example:8443; font-src 'self' https://fonts.gstatic.com"));
+$check('nothing injected', ! str_contains($csp, 'script-src') && ! str_contains($csp, 'bad'));
+$check('external style linked as written', str_contains($r['body'], 'href="https://fonts.googleapis.com/css2?family=A:wght@1;2&amp;display=swap"') && str_contains($r['body'], 'href="/sub/assets/a.css"'));
+$check('404 has the same policy', $get('/nope')['headers']['Content-Security-Policy'] === $csp);
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {

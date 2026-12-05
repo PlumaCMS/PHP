@@ -17,6 +17,34 @@ final class Engine
 	];
 
 	/**
+	 * Widens the policy for the external style sheets the site lists (AST-6), and no further.
+	 *
+	 * @param list<string> $styles
+	 */
+	private static function policy(array $styles): string
+	{
+		$sheets = $fonts = [];
+		foreach ($styles as $style) {
+			// Only a plain origin may reach the header.
+			if (preg_match('~^https://([A-Za-z0-9.-]+(?::[0-9]+)?)/~', $style, $found) !== 1) {
+				continue;
+			}
+			$sheets["https://{$found[1]}"] = true;
+			if (strtolower($found[1]) === 'fonts.googleapis.com') {
+				$fonts['https://fonts.gstatic.com'] = true;
+			}
+		}
+		$policy = self::HEADERS['Content-Security-Policy'];
+		foreach (['style-src' => $sheets, 'font-src' => $fonts] as $directive => $origins) {
+			if ($origins !== []) {
+				$policy .= "; {$directive} 'self' " . implode(' ', array_keys($origins));
+			}
+		}
+
+		return $policy;
+	}
+
+	/**
 	 * Handles one request. The request line is passed in, so nothing else reads superglobals.
 	 *
 	 * @return array{status: int, headers: array<string, string>, body: string}
@@ -56,6 +84,7 @@ final class Engine
 			$page = $target === false ? null : $site->find($path, $today);
 			$html = $page !== null && is_string($number) && ctype_digit($number) ? $renderer->page($page, (int) $number) : null;
 			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response(200, $html);
+			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []));
 		} catch (Throwable $error) {
 			// ERR-1: details go to the log, never to the visitor.
 			error_log('LWCMS: ' . $error);

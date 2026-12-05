@@ -27,7 +27,7 @@ final class Renderer
 		$dated = $page->type() === 'BlogPosting' || $page->type() === 'Article';
 		$banner = $page->get('banner', []);
 		$header = $page->get('hero') !== null
-			? '<header class="hero">' . $this->rewrite($this->site->fragment($page->get('hero'))) . '</header>'
+			? '<header class="page-hero">' . $this->rewrite($this->site->fragment($page->get('hero'))) . '</header>'
 			: $this->banner(
 				$banner['title'] ?? $page->get('title', ''),
 				isset($banner['label']) ? '<p class="meta">' . H::e($banner['label']) . '</p>' : '',
