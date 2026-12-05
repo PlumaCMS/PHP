@@ -17,31 +17,41 @@ final class Engine
 	];
 
 	/**
-	 * Widens the policy for the external style sheets the site lists (AST-6), and no further.
+	 * Widens the policy for the external style sheets and scripts the site lists (AST-6,
+	 * AST-7), and no further.
 	 *
 	 * @param list<string> $styles
+	 * @param list<string> $scripts
 	 */
-	private static function policy(array $styles): string
+	private static function policy(array $styles, array $scripts): string
 	{
-		$sheets = $fonts = [];
-		foreach ($styles as $style) {
-			// Only a plain origin may reach the header.
-			if (preg_match('~^https://([A-Za-z0-9.-]+(?::[0-9]+)?)/~', $style, $found) !== 1) {
-				continue;
-			}
-			$sheets["https://{$found[1]}"] = true;
-			if (strtolower($found[1]) === 'fonts.googleapis.com') {
-				$fonts['https://fonts.gstatic.com'] = true;
-			}
-		}
+		$sheets = self::origins($styles);
+		$fonts = in_array('https://fonts.googleapis.com', $sheets, true) ? ['https://fonts.gstatic.com'] : [];
 		$policy = self::HEADERS['Content-Security-Policy'];
-		foreach (['style-src' => $sheets, 'font-src' => $fonts] as $directive => $origins) {
+		foreach (['style-src' => $sheets, 'font-src' => $fonts, 'script-src' => self::origins($scripts)] as $directive => $origins) {
 			if ($origins !== []) {
-				$policy .= "; {$directive} 'self' " . implode(' ', array_keys($origins));
+				$policy .= "; {$directive} 'self' " . implode(' ', $origins);
 			}
 		}
 
 		return $policy;
+	}
+
+	/**
+	 * @param list<string> $urls
+	 * @return list<string>
+	 */
+	private static function origins(array $urls): array
+	{
+		$found = [];
+		foreach ($urls as $url) {
+			// Only a plain origin may reach the header.
+			if (preg_match('~^https://([A-Za-z0-9.-]+(?::[0-9]+)?)/~', $url, $match) === 1) {
+				$found['https://' . strtolower($match[1])] = true;
+			}
+		}
+
+		return array_keys($found);
 	}
 
 	/**
@@ -84,7 +94,7 @@ final class Engine
 			$page = $target === false ? null : $site->find($path, $today);
 			$html = $page !== null && is_string($number) && ctype_digit($number) ? $renderer->page($page, (int) $number) : null;
 			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response(200, $html);
-			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []));
+			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []), $site->get('scripts', []));
 		} catch (Throwable $error) {
 			// ERR-1: details go to the log, never to the visitor.
 			error_log('LWCMS: ' . $error);

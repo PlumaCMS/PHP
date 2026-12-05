@@ -344,7 +344,7 @@ final class Renderer
 		foreach ([...$site->get('styles', []), ...$page->get('styles', [])] as $style) {
 			$head .= '<link rel="stylesheet" href="' . H::url($site->href($style)) . '">';
 		}
-		foreach ($page->get('scripts', []) as $script) {
+		foreach ([...$site->get('scripts', []), ...$page->get('scripts', [])] as $script) {
 			$head .= '<script src="' . H::url($site->href($script)) . '" defer></script>';
 		}
 		if ($article) {
@@ -370,11 +370,14 @@ final class Renderer
 			$footer = '<div class="widgets">' . $widgets . '</div>' . $footer;
 		}
 		$navigation = $site->get('navigation', []);
+		$header = $site->get('header', []);
+		$brand = isset($header['brand']) ? $this->rewrite($site->fragment($header['brand'])) : H::e($name);
 
 		return "<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '">'
 			. "<head>{$head}</head>\n<body class=\"site\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
-			. '<header class="site-header"><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . H::e($name) . '</a>'
+			. '<header class="site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . '"><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
 			. ($navigation ? '<nav class="site-nav" aria-label="Main">' . $this->links($navigation, $page) . '</nav>' : '')
+			. (isset($header['extra']) ? '<div class="header-extra">' . $this->rewrite($site->fragment($header['extra'])) . '</div>' : '')
 			. "</div></header>\n<main class=\"site-main\" id=\"main\">{$main}</main>\n"
 			. '<footer class="site-footer"><div class="container">' . $footer . '</div></footer></body></html>' . "\n";
 	}

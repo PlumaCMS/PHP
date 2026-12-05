@@ -228,6 +228,16 @@ $check('nothing injected', ! str_contains($csp, 'script-src') && ! str_contains(
 $check('external style linked as written', str_contains($r['body'], 'href="https://fonts.googleapis.com/css2?family=A:wght@1;2&amp;display=swap"') && str_contains($r['body'], 'href="/sub/assets/a.css"'));
 $check('404 has the same policy', $get('/nope')['headers']['Content-Security-Policy'] === $csp);
 
+$check('header scrolls by default', str_contains($get('/')['body'], '<header class="site-header">'));
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'header' => ['fixed' => true, 'brand' => 'content/brand.html', 'extra' => 'content/extra.html'], 'scripts' => ['/assets/js/custom.js', 'https://CDN.example/a.js'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html', 'scripts' => ['/assets/page.js']]]]));
+$put('content/brand.html', '<img src="/assets/logo.svg" alt="F">');
+$put('content/extra.html', '<a class="button" href="/hire/">Hire</a>');
+$r = $get('/');
+$check('fixed header', str_contains($r['body'], '<header class="site-header fixed">'));
+$check('brand and extra', str_contains($r['body'], '<a class="site-brand" href="/sub/"><img src="/sub/assets/logo.svg" alt="F"></a>') && str_contains($r['body'], '<div class="header-extra"><a class="button" href="/sub/hire/">Hire</a></div></div></header>'));
+$check('script order', preg_match('#custom\.js" defer></script><script src="https://CDN\.example/a\.js" defer></script><script src="/sub/assets/page\.js" defer#', $r['body']) === 1);
+$check('listed script origin only', str_ends_with($r['headers']['Content-Security-Policy'], "; script-src 'self' https://cdn.example"));
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
