@@ -29,6 +29,14 @@ final class Discovery
 				$this->add($urls, $article);
 			}
 			$urls[$collection['path']] = $latest;
+			foreach ($this->site->taxonomiesOf($id) as $taxonomy) {
+				foreach (array_keys($this->site->taxonomies()[$taxonomy]['terms'] ?? []) as $term) {
+					$tagged = $this->site->tagged($id, $taxonomy, (string) $term, $this->today);
+					if ($tagged !== []) {
+						$urls[$this->site->termUrl($id, $taxonomy, (string) $term)] = max(array_map($this->modified(...), $tagged));
+					}
+				}
+			}
 		}
 		ksort($urls, SORT_STRING);
 

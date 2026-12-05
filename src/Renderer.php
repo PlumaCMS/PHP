@@ -23,7 +23,7 @@ final class Renderer
 			. '<h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
 			. ($article ? $this->byline($page) : '')
-			. '</header><div class="article-body">' . $this->body($page) . '</div></div></article>';
+			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page) . '</div></article>';
 
 		return $this->document($page, $main);
 	}
@@ -39,13 +39,18 @@ final class Renderer
 
 	private function listing(Page $page, int $number): ?string
 	{
-		$articles = array_values($this->site->articles($page->collection, $this->today));
+		$articles = array_values($page->term === null
+			? $this->site->articles($page->collection, $this->today)
+			: $this->site->tagged($page->collection, $page->term[0], $page->term[1], $this->today));
 		$size = $this->site->collections()[$page->collection]['pageSize'] ?? 10;
 		$pages = max(1, (int) ceil(count($articles) / $size));
 		if ($number < 1 || $number > $pages) {
 			return null;
 		}
 		$main = '<section class="section"><div class="container"><h1>' . H::e($page->get('title', '')) . '</h1>'
+			. ($page->term === null ? '' : '<p class="meta">' . H::e($this->site->taxonomies()[$page->term[0]]['title']) . ' · <a href="'
+				. H::url($this->site->href($this->site->collections()[$page->collection]['path'])) . '">'
+				. H::e($this->site->collections()[$page->collection]['title']) . '</a></p>')
 			. ($page->get('description') ? '<p class="lead">' . H::e($page->get('description')) . '</p>' : '')
 			. '<div class="collection">';
 		foreach (array_slice($articles, ($number - 1) * $size, $size) as $article) {
@@ -65,6 +70,39 @@ final class Renderer
 		}
 
 		return $this->document($page, $main . '</div></section>', number: $number);
+	}
+
+	/** Links to the term pages of an article. */
+	private function terms(Page $page): string
+	{
+		$html = '';
+		foreach ($this->termsOf($page) as $taxonomy => $terms) {
+			$links = [];
+			foreach ($terms as $term => $label) {
+				$url = $this->site->termUrl($page->parent, $taxonomy, $term);
+				$links[] = '<a href="' . H::url($this->site->href($url)) . '">' . H::e($label) . '</a>';
+			}
+			$html .= '<p>' . H::e($this->site->taxonomies()[$taxonomy]['title']) . ': ' . implode(', ', $links) . '</p>';
+		}
+
+		return $html === '' ? '' : '<footer class="terms">' . $html . '</footer>';
+	}
+
+	/** @return array<string, array<string, string>> Declared terms, as taxonomy => slug => label. */
+	private function termsOf(Page $page): array
+	{
+		$found = [];
+		if ($page->parent !== null) {
+			foreach ($this->site->taxonomiesOf($page->parent) as $taxonomy) {
+				foreach ($page->get('terms', [])[$taxonomy] ?? [] as $term) {
+					if (($label = $this->site->label($taxonomy, $term)) !== null) {
+						$found[$taxonomy][$term] = $label;
+					}
+				}
+			}
+		}
+
+		return $found;
 	}
 
 	private function numbered(string $path, int $number): string
@@ -102,7 +140,8 @@ final class Renderer
 	{
 		$site = $this->site;
 		$name = $site->get('name', '');
-		$title = $page->path === '/' ? $name : $page->get('title', '') . ' — ' . $name;
+		$section = $page->term === null ? '' : ' — ' . $site->collections()[$page->collection]['title'];
+		$title = $page->path === '/' ? $name : $page->get('title', '') . $section . ' — ' . $name;
 		$description = $page->get('description') ?? $page->get('summary') ?? $site->get('description', '');
 		$url = $page->get('canonical') ?? $site->absolute($this->numbered($page->path, $number));
 		$image = $page->get('image') ?? $site->get('image');
@@ -138,6 +177,7 @@ final class Renderer
 				'@context' => 'https://schema.org', '@type' => $page->type(), 'headline' => $page->get('title'),
 				'description' => $description, 'datePublished' => $page->get('published'),
 				'dateModified' => $page->get('modified'), 'url' => $url,
+				'keywords' => implode(', ', array_merge([], ...array_values(array_map('array_values', $this->termsOf($page))))),
 				'image' => $image ? $site->absolute($image['src']) : null,
 				'author' => ($author = $page->get('author') ?? $site->get('author')) ? ['@type' => 'Person'] + $author : null,
 			]);

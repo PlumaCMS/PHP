@@ -18,15 +18,16 @@ Names found in current sites, mapped to LW CMS Draft 0.1 fields.
 | `$page_url`, `$meta_url`, `$og_url` | Entry key in `pages` or the collection index (canonical is derived) |
 | `$meta_image`, `$meta_image_url`, `$image_alt` | `page.image` or `site.image` |
 | `$meta_author` | `page.author` or `site.author` |
-| `$page_keywords`, `$meta_keywords` | `page.topics` |
+| `$page_keywords`, `$meta_keywords` | Dropped; derived from an article's terms |
 | `$banner_label`, `$banner_title`, `$banner_subtitle` | `page.banner` |
 | `$active_page`, `$page_slug` | Derived from the URL path |
 | `$og_title`, `$og_type`, `$twitter_card` | Derived |
 | Blogger `index.json` `date` (`MM/DD/YYYY`) | `page.published` (`YYYY-MM-DD`) |
 | Blogger `org_image` | `page.image` |
-| Blogger `tags` | `page.topics` |
+| Blogger `tags` | `terms.tag`, declared in `site.taxonomies` |
 | Blogger `url` | Dropped; derived from collection path and slug |
-| Blogger `title`, `subtitle`, `summary`, `category` | Same names; omit an empty `subtitle` |
+| Blogger `title`, `subtitle`, `summary` | Same names; omit an empty `subtitle` |
+| Blogger `category` | `terms.category`, declared in `site.taxonomies` |
 | Blogger `author` (string) | `page.author.name` |
 | Blogger `slug` | Dropped; the index key is the slug |
 | Blogger `path` (`.php` file) | `source` (`.html` file) |

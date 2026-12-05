@@ -21,16 +21,17 @@ $put('site.json', json_encode([
 	'specVersion' => '0.1', 'name' => 'S <x>', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'timezone' => 'America/Chicago',
 	'styles' => ['/assets/theme/theme.css'],
 	'redirects' => ['/old-page' => '/', '/away' => 'https://other.example/x'],
+	'taxonomies' => ['tag' => ['title' => 'Tags', 'terms' => ['dev-ops' => 'Dev <Ops>', 'empty' => 'Empty', 'future' => 'Future']]],
 	'navigation' => [['href' => '/'], ['href' => '/blog/'], ['label' => 'bad', 'href' => 'javascript:alert(1)']],
-	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'redirectQuery' => 'article', 'index' => 'content/blog/index.json']],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'redirectQuery' => 'article', 'taxonomies' => ['tag'], 'index' => 'content/blog/index.json']],
 	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/home.html'], '/leak/' => ['title' => 'Leak', 'source' => 'site.json.html']],
 ]));
 $put('content/home.html', '<p><a href="/blog/">b</a> <a href="//other.example/">o</a></p>');
 $put('site.json.html', 'SECRET');
 $put('content/blog/index.json', json_encode([
-	'old' => ['title' => 'Old </script><b>', 'source' => 'old.html', 'published' => '2026-01-01'],
+	'old' => ['title' => 'Old </script><b>', 'source' => 'old.html', 'published' => '2026-01-01', 'terms' => ['tag' => ['dev-ops']]],
 	'new' => ['title' => 'New', 'source' => 'old.html', 'published' => '2026-02-01'],
-	'later' => ['title' => 'Later', 'source' => 'old.html', 'published' => '2999-01-01'],
+	'later' => ['title' => 'Later', 'source' => 'old.html', 'published' => '2999-01-01', 'terms' => ['tag' => ['future']]],
 	'draft' => ['title' => 'Draft', 'source' => 'old.html', 'draft' => true],
 ]));
 $put('content/blog/old.html', '<h2>Body</h2>');
@@ -70,6 +71,19 @@ $leak = $get('/leak/');
 $check('body outside content refused', $leak['status'] === 500 && ! str_contains($leak['body'], 'SECRET') && ! str_contains($leak['body'], $dir));
 $loaded = LWCMS\Engine\Site::load($dir);
 $check('site time zone', $loaded->today(new DateTimeImmutable('2026-12-05 03:00 UTC')) === '2026-12-04');
+$term = $get('/sub/blog/tag/dev-ops/');
+$check('term page', $term['status'] === 200 && str_contains($term['body'], 'Old &lt;') && ! str_contains($term['body'], '>New</a>') && str_contains($term['body'], '<h1>Dev &lt;Ops&gt;</h1>'));
+$check('article links its terms', str_contains($get('/blog/old')['body'], 'href="/sub/blog/tag/dev-ops/"'));
+foreach (['/blog/tag/empty/', '/blog/tag/future/', '/blog/tag/nope/', '/blog/category/dev-ops/', '/blog/?tag=nope', '/blog/?tag[]=x', '/blog/tag/future', '/blog/tag/dev-ops/?page=2'] as $uri) {
+	$check("404 {$uri}", $get($uri)['status'] === 404);
+}
+foreach (['/blog/?tag=dev-ops', '/blog/index.php?tag=Dev%20%3COps%3E', '/blog/tag/DEV-OPS/', '/blog/tag/dev%20%3Cops%3E'] as $uri) {
+	$r = $get($uri);
+	$check("old term link {$uri}", $r['status'] === 301 && $r['headers']['Location'] === '/sub/blog/tag/dev-ops/');
+}
+$map = $get('/sitemap.xml')['body'];
+$check('term in sitemap', str_contains($map, '<loc>https://example.com/sub/blog/tag/dev-ops/</loc>') && ! preg_match('#tag/(empty|future)#', $map));
+
 $check('post refused', $get('/', 'POST')['status'] === 405);
 $check('head has no body', $get('/', 'HEAD')['body'] === '');
 

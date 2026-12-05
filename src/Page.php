@@ -13,6 +13,10 @@ final class Page
 		public readonly string $directory,
 		private readonly string $defaultType,
 		public readonly ?string $collection = null,
+		/** @var array{0: string, 1: string}|null Taxonomy and term of a term page. */
+		public readonly ?array $term = null,
+		/** The collection an article belongs to. */
+		public readonly ?string $parent = null,
 	) {
 	}
 

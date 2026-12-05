@@ -40,7 +40,8 @@ final class Engine
 			parse_str($query, $params);
 
 			$router = new Router($site, $today);
-			if (($target = $router->redirect($path, $params)) !== null) {
+			$target = $router->redirect($path, $params);
+			if (is_string($target)) {
 				return self::finish($method, self::response(301, '', ['Location' => $target]));
 			}
 			if ($path === '/sitemap.xml') {
@@ -51,7 +52,7 @@ final class Engine
 			}
 			$number = $params['page'] ?? '1';
 
-			$page = $router->isDeadArticle($path, $params) ? null : $site->find($path, $today);
+			$page = $target === false ? null : $site->find($path, $today);
 			$html = $page !== null && is_string($number) && ctype_digit($number) ? $renderer->page($page, (int) $number) : null;
 			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response(200, $html);
 		} catch (Throwable $error) {

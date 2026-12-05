@@ -70,6 +70,7 @@ final class Site
 				$entry,
 				dirname($index),
 				$collection['type'] ?? 'BlogPosting',
+				parent: $id,
 			);
 			if ($page->isPublic($today)) {
 				$articles[$page->path] = $page;
@@ -98,11 +99,73 @@ final class Site
 				return new Page($collection['path'], $entry, '.', 'CollectionPage', $id);
 			}
 			if (str_starts_with($wanted, rtrim(self::normalize($collection['path']), '/') . '/')) {
+				$rest = explode('/', substr($wanted, strlen(rtrim(self::normalize($collection['path']), '/')) + 1));
+				if (count($rest) === 2 && $this->hasTermPage($id, $rest[0], $rest[1], $today)) {
+					return new Page(
+						$this->termUrl($id, $rest[0], $rest[1]),
+						['title' => $this->label($rest[0], $rest[1])],
+						'.',
+						'CollectionPage',
+						$id,
+						[$rest[0], $rest[1]],
+					);
+				}
 				foreach ($this->articles($id, $today) as $url => $article) {
 					if (self::normalize($url) === $wanted) {
 						return $article;
 					}
 				}
+			}
+		}
+
+		return null;
+	}
+
+	/** @return array<string, array{title: string, terms: array<string, string>}> */
+	public function taxonomies(): array
+	{
+		return $this->get('taxonomies', []);
+	}
+
+	/** @return list<string> */
+	public function taxonomiesOf(string $collection): array
+	{
+		return $this->collections()[$collection]['taxonomies'] ?? [];
+	}
+
+	public function label(string $taxonomy, string $term): ?string
+	{
+		return $this->taxonomies()[$taxonomy]['terms'][$term] ?? null;
+	}
+
+	public function termUrl(string $collection, string $taxonomy, string $term): string
+	{
+		return rtrim($this->collections()[$collection]['path'], '/') . "/{$taxonomy}/{$term}/";
+	}
+
+	/** @return array<string, Page> Public articles with a term, newest first. */
+	public function tagged(string $collection, string $taxonomy, string $term, string $today): array
+	{
+		return array_filter(
+			$this->articles($collection, $today),
+			static fn(Page $a) => in_array($term, $a->get('terms', [])[$taxonomy] ?? [], true),
+		);
+	}
+
+	public function hasTermPage(string $collection, string $taxonomy, string $term, string $today): bool
+	{
+		return in_array($taxonomy, $this->taxonomiesOf($collection), true)
+			&& $this->label($taxonomy, $term) !== null
+			&& $this->tagged($collection, $taxonomy, $term, $today) !== [];
+	}
+
+	/** The term whose slug or label matches, ignoring case. */
+	public function matchTerm(string $taxonomy, string $value): ?string
+	{
+		$wanted = mb_strtolower($value);
+		foreach ($this->taxonomies()[$taxonomy]['terms'] ?? [] as $slug => $label) {
+			if ($wanted === (string) $slug || $wanted === mb_strtolower($label)) {
+				return (string) $slug;
 			}
 		}
 
@@ -129,9 +192,16 @@ final class Site
 				return $entry['title'];
 			}
 		}
-		foreach ($this->collections() as $collection) {
+		foreach ($this->collections() as $id => $collection) {
 			if (self::normalize($collection['path']) === $wanted) {
 				return $collection['title'];
+			}
+			foreach ($this->taxonomiesOf($id) as $taxonomy) {
+				foreach ($this->taxonomies()[$taxonomy]['terms'] ?? [] as $slug => $label) {
+					if (self::normalize($this->termUrl($id, $taxonomy, (string) $slug)) === $wanted) {
+						return $label;
+					}
+				}
 			}
 		}
 

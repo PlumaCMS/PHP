@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace LWCMS\Engine;
 
-/** Redirects from ROUTING-SPEC. Targets come from the site, never from the request. */
+/** Redirects from ROUTING-SPEC and TAXONOMY-SPEC. Targets come from the site, never from the request. */
 final class Router
 {
 	public function __construct(private readonly Site $site, private readonly string $today)
 	{
 	}
 
-	/** @param array<mixed> $query */
-	public function redirect(string $path, array $query): ?string
+	/**
+	 * Where a request should be sent, or null to handle it where it is. A dead old link,
+	 * naming an unknown or private article or term, is reported as false: it is a 404.
+	 *
+	 * @param array<mixed> $query
+	 */
+	public function redirect(string $path, array $query): string|false|null
 	{
 		$legacy = str_ends_with($path, '/index.php');
 		if ($legacy) {
@@ -21,23 +26,26 @@ final class Router
 		$wanted = Site::normalize($path);
 
 		foreach ($this->site->collections() as $id => $collection) {
-			$parameter = $collection['redirectQuery'] ?? null;
-			if ($parameter === null || Site::normalize($collection['path']) !== $wanted || ! isset($query[$parameter])) {
-				continue;
-			}
-			$slug = $query[$parameter];
-			if (is_string($slug)) {
-				$url = rtrim($collection['path'], '/') . '/' . $slug;
-				if (isset($this->site->articles($id, $this->today)[$url])) {
-					return $this->site->href($url);
+			if (Site::normalize($collection['path']) === $wanted) {
+				$old = $this->oldQuery($id, $collection, $query);
+				if ($old !== null) {
+					return $old;
 				}
 			}
-
-			return null;
 		}
 		foreach ($this->site->get('redirects', []) as $from => $to) {
 			if (Site::normalize($from) === $wanted) {
 				return $this->site->href($to);
+			}
+		}
+		foreach ($this->site->collections() as $id => $collection) {
+			$prefix = rtrim(Site::normalize($collection['path']), '/') . '/';
+			$rest = str_starts_with($wanted, $prefix) ? explode('/', substr($wanted, strlen($prefix))) : [];
+			if (count($rest) === 2 && in_array($rest[0], $this->site->taxonomiesOf($id), true)) {
+				$term = $this->site->matchTerm($rest[0], $rest[1]);
+				if ($term !== null && ($term !== $rest[1] || $legacy) && $this->site->hasTermPage($id, $rest[0], $term, $this->today)) {
+					return $this->site->href($this->site->termUrl($id, $rest[0], $term));
+				}
 			}
 		}
 		if ($legacy && ($page = $this->site->find($path, $this->today)) !== null) {
@@ -48,20 +56,29 @@ final class Router
 	}
 
 	/**
-	 * True when the request names an old article that is unknown or private, which is a 404.
-	 *
+	 * @param array<string, mixed> $collection
 	 * @param array<mixed> $query
 	 */
-	public function isDeadArticle(string $path, array $query): bool
+	private function oldQuery(string $id, array $collection, array $query): string|false|null
 	{
-		foreach ($this->site->collections() as $collection) {
-			$parameter = $collection['redirectQuery'] ?? null;
-			$wanted = Site::normalize(preg_replace('#/index\.php$#', '/', $path));
-			if ($parameter !== null && isset($query[$parameter]) && Site::normalize($collection['path']) === $wanted) {
-				return true;
+		$parameter = $collection['redirectQuery'] ?? null;
+		if ($parameter !== null && isset($query[$parameter])) {
+			$slug = $query[$parameter];
+			$url = is_string($slug) ? rtrim($collection['path'], '/') . '/' . $slug : null;
+
+			return $url !== null && isset($this->site->articles($id, $this->today)[$url]) ? $this->site->href($url) : false;
+		}
+		foreach ($this->site->taxonomiesOf($id) as $taxonomy) {
+			if (isset($query[$taxonomy])) {
+				$value = $query[$taxonomy];
+				$term = is_string($value) ? $this->site->matchTerm($taxonomy, $value) : null;
+
+				return $term !== null && $this->site->hasTermPage($id, $taxonomy, $term, $this->today)
+					? $this->site->href($this->site->termUrl($id, $taxonomy, $term))
+					: false;
 			}
 		}
 
-		return false;
+		return null;
 	}
 }
