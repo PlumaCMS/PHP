@@ -131,6 +131,37 @@ try {
 } catch (RuntimeException) {
 }
 
+$put('site.json', json_encode([
+	'specVersion' => '0.1', 'name' => 'D', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'taxonomies' => ['section' => ['title' => 'Sections', 'terms' => ['basics' => 'Basics', 'more' => 'More <x>']]],
+	'collections' => ['docs' => ['path' => '/docs/', 'title' => 'Docs', 'layout' => 'docs', 'index' => 'content/docs/index.json', 'taxonomies' => ['section'], 'groupBy' => 'section']],
+]));
+$doc = static fn(string $t, int $order, ?string $s = null, array $more = []) => ['title' => $t, 'source' => 'b.html', 'order' => $order] + ($s ? ['terms' => ['section' => [$s]]] : []) + $more;
+$put('content/docs/index.json', json_encode([
+	'zeta' => $doc('Zeta', 40, 'basics'), 'extra' => $doc('Extra', 20, 'more'), 'setup' => $doc('Setup', 30, 'basics'),
+	'intro' => $doc('Intro', 99), 'hidden' => $doc('Hidden', 1, 'basics', ['draft' => true]),
+]));
+$put('content/docs/b.html', '<h2>B</h2>');
+$order = static function (string $html): array {
+	preg_match('#<nav class="sidebar".*?</nav>#s', $html, $nav);
+	preg_match_all('#>([^<>]+)</(?:a|p)>#', $nav[0] ?? '', $found);
+
+	return $found[1];
+};
+$page = $get('/docs/setup')['body'];
+// Ungrouped first, then groups by their first article: More (20) before Basics (30).
+$check('sidebar order', $order($page) === ['Intro', 'More &lt;x&gt;', 'Extra', 'Basics', 'Setup', 'Zeta']);
+$check('current page', str_contains($page, 'href="/docs/setup" aria-current="page"'));
+$check('pager', str_contains($page, 'rel="prev" href="/docs/extra"') && str_contains($page, 'rel="next" href="/docs/zeta"'));
+$check('no byline', ! str_contains($page, '<time'));
+$check('marks', str_contains($page, '<body class="site" data-collection="docs" data-layout="docs">'));
+$check('first has no previous', ! str_contains($get('/docs/intro')['body'], 'rel="prev"'));
+$list = $get('/docs/')['body'];
+$check('listing order', strpos($list, '<h2><a href="/docs/intro"') < strpos($list, '<h2><a href="/docs/extra"') && str_contains($list, 'class="sidebar"'));
+$check('docs not paged', $get('/docs/?page=2')['status'] === 404);
+$check('term page order', $order($get('/docs/section/basics/')['body']) !== [] && strpos($get('/docs/section/basics/')['body'], '<h2><a href="/docs/setup"') < strpos($get('/docs/section/basics/')['body'], '<h2><a href="/docs/zeta"'));
+$check('draft hidden', ! str_contains($list, 'Hidden'));
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());

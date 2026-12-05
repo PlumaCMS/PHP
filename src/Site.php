@@ -58,7 +58,7 @@ final class Site
 		return $this->get('collections', []);
 	}
 
-	/** @return array<string, Page> Public articles of a collection, newest first. */
+	/** @return array<string, Page> Public articles of a collection, in its layout's order. */
 	public function articles(string $id, string $today): array
 	{
 		$collection = $this->collections()[$id];
@@ -69,16 +69,46 @@ final class Site
 				rtrim($collection['path'], '/') . '/' . $slug,
 				$entry,
 				dirname($index),
-				$collection['type'] ?? 'BlogPosting',
+				$collection['type'] ?? ($this->isDocs($id) ? 'Article' : 'BlogPosting'),
 				parent: $id,
 			);
 			if ($page->isPublic($today)) {
 				$articles[$page->path] = $page;
 			}
 		}
-		uasort($articles, static fn(Page $a, Page $b) => strcmp($b->get('published', ''), $a->get('published', '')));
+		if (! $this->isDocs($id)) {
+			uasort($articles, static fn(Page $a, Page $b) => strcmp($b->get('published', ''), $a->get('published', '')));
 
-		return $articles;
+			return $articles;
+		}
+		// Paths differ only by slug within a collection, so they break ties.
+		uasort($articles, static fn(Page $a, Page $b) => [$a->get('order', 0), $a->path] <=> [$b->get('order', 0), $b->path]);
+
+		return array_merge([], ...array_values($this->grouped($id, $articles)));
+	}
+
+	public function isDocs(string $collection): bool
+	{
+		return ($this->collections()[$collection]['layout'] ?? 'blog') === 'docs';
+	}
+
+	/**
+	 * Splits ordered articles by the groupBy term. Ungrouped ones ('') come first, then
+	 * groups in the order their first article appears.
+	 *
+	 * @param array<string, Page> $articles
+	 * @return array<string, array<string, Page>>
+	 */
+	public function grouped(string $collection, array $articles): array
+	{
+		$by = $this->collections()[$collection]['groupBy'] ?? null;
+		$groups = ['' => []];
+		foreach ($articles as $path => $article) {
+			$term = $by === null ? '' : (string) ($article->get('terms', [])[$by][0] ?? '');
+			$groups[$term][$path] = $article;
+		}
+
+		return array_filter($groups);
 	}
 
 	/** Finds the public page, collection listing or article at a URL path. */

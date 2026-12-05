@@ -18,12 +18,16 @@ final class Renderer
 		if ($page->collection !== null) {
 			return $this->listing($page, $number);
 		}
-		$article = $page->type() === 'BlogPosting' || $page->type() === 'Article';
-		$main = '<article class="article"><div class="container"><header class="article-header">'
-			. '<h1>' . H::e($page->get('title', '')) . '</h1>'
+		$docs = $page->parent !== null && $this->site->isDocs($page->parent);
+		$dated = ! $docs && ($page->type() === 'BlogPosting' || $page->type() === 'Article');
+		$content = '<header class="article-header"><h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
-			. ($article ? $this->byline($page) : '')
-			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page) . '</div></article>';
+			. ($dated ? $this->byline($page) : '')
+			. ($docs && $page->get('modified') ? '<p class="meta">Updated ' . $this->time($page->get('modified')) . '</p>' : '')
+			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page);
+		$main = $docs
+			? '<div class="container with-sidebar">' . $this->sidebar($page->parent, $page) . '<article class="article">' . $content . $this->pager($page) . '</article></div>'
+			: '<article class="article"><div class="container">' . $content . '</div></article>';
 
 		return $this->document($page, $main);
 	}
@@ -42,12 +46,13 @@ final class Renderer
 		$articles = array_values($page->term === null
 			? $this->site->articles($page->collection, $this->today)
 			: $this->site->tagged($page->collection, $page->term[0], $page->term[1], $this->today));
-		$size = $this->site->collections()[$page->collection]['pageSize'] ?? 10;
+		$docs = $this->site->isDocs($page->collection);
+		$size = $docs ? max(1, count($articles)) : ($this->site->collections()[$page->collection]['pageSize'] ?? 10);
 		$pages = max(1, (int) ceil(count($articles) / $size));
 		if ($number < 1 || $number > $pages) {
 			return null;
 		}
-		$main = '<section class="section"><div class="container"><h1>' . H::e($page->get('title', '')) . '</h1>'
+		$main = '<section class="section"><h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->term === null ? '' : '<p class="meta">' . H::e($this->site->taxonomies()[$page->term[0]]['title']) . ' · <a href="'
 				. H::url($this->site->href($this->site->collections()[$page->collection]['path'])) . '">'
 				. H::e($this->site->collections()[$page->collection]['title']) . '</a></p>')
@@ -55,7 +60,7 @@ final class Renderer
 			. '<div class="collection">';
 		foreach (array_slice($articles, ($number - 1) * $size, $size) as $article) {
 			$main .= '<article class="collection-item"><h2><a href="' . H::url($this->site->href($article->path)) . '">'
-				. H::e($article->get('title', '')) . '</a></h2>' . $this->byline($article)
+				. H::e($article->get('title', '')) . '</a></h2>' . ($docs ? '' : $this->byline($article))
 				. ($article->get('summary') ? '<p>' . H::e($article->get('summary')) . '</p>' : '') . '</article>';
 		}
 		$main .= $articles === [] ? '<p class="meta">No articles yet.</p>' : '';
@@ -69,7 +74,51 @@ final class Renderer
 			$main .= '</ul></nav>';
 		}
 
-		return $this->document($page, $main . '</div></section>', number: $number);
+		$main .= '</section>';
+		$main = $docs
+			? '<div class="container with-sidebar">' . $this->sidebar($page->collection, $page) . $main . '</div>'
+			: '<div class="container">' . $main . '</div>';
+
+		return $this->document($page, $main, number: $number);
+	}
+
+	/** Every public article of a docs collection, grouped if the collection asks for it. */
+	private function sidebar(string $collection, Page $current): string
+	{
+		$settings = $this->site->collections()[$collection];
+		$html = '<nav class="sidebar" aria-label="' . H::e($settings['title']) . '">';
+		foreach ($this->site->grouped($collection, $this->site->articles($collection, $this->today)) as $term => $articles) {
+			if ((string) $term !== '') {
+				$html .= '<p>' . H::e($this->site->label($settings['groupBy'], (string) $term) ?? (string) $term) . '</p>';
+			}
+			$html .= '<ul>';
+			foreach ($articles as $article) {
+				$html .= '<li><a href="' . H::url($this->site->href($article->path)) . '"'
+					. ($article->path === $current->path ? ' aria-current="page"' : '') . '>' . H::e($article->get('title', '')) . '</a></li>';
+			}
+			$html .= '</ul>';
+		}
+
+		return $html . '</nav>';
+	}
+
+	private function pager(Page $page): string
+	{
+		$articles = array_values($this->site->articles($page->parent, $this->today));
+		$at = array_search($page->path, array_column($articles, 'path'), true);
+		$html = '';
+		foreach (['prev' => ['Previous', -1], 'next' => ['Next', 1]] as $rel => [$word, $step]) {
+			if ($at !== false && ($other = $articles[$at + $step] ?? null) !== null) {
+				$html .= '<a rel="' . $rel . '" href="' . H::url($this->site->href($other->path)) . '">' . $word . ': ' . H::e($other->get('title', '')) . '</a>';
+			}
+		}
+
+		return $html === '' ? '' : '<nav class="pager" aria-label="Previous and next">' . $html . '</nav>';
+	}
+
+	private function time(string $date): string
+	{
+		return '<time datetime="' . H::e($date) . '">' . H::e(date('F j, Y', strtotime($date))) . '</time>';
 	}
 
 	/** Links to the term pages of an article. */
@@ -114,7 +163,7 @@ final class Renderer
 	{
 		$parts = [];
 		if ($date = $page->get('published')) {
-			$parts[] = '<time datetime="' . H::e($date) . '">' . H::e(date('F j, Y', strtotime($date))) . '</time>';
+			$parts[] = $this->time($date);
 		}
 		if ($name = ($page->get('author') ?? $this->site->get('author'))['name'] ?? null) {
 			$parts[] = '<span>' . H::e($name) . '</span>';
@@ -193,11 +242,19 @@ final class Renderer
 		$navigation = $site->get('navigation', []);
 
 		return "<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '">'
-			. "<head>{$head}</head>\n<body class=\"site\"><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
+			. "<head>{$head}</head>\n<body class=\"site\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
 			. '<header class="site-header"><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . H::e($name) . '</a>'
 			. ($navigation ? '<nav class="site-nav" aria-label="Main">' . $this->links($navigation, $page) . '</nav>' : '')
 			. "</div></header>\n<main class=\"site-main\" id=\"main\">{$main}</main>\n"
 			. '<footer class="site-footer"><div class="container">' . $footer . '</div></footer></body></html>' . "\n";
+	}
+
+	/** Lets a theme tell collections and layouts apart. */
+	private function marks(Page $page): string
+	{
+		$id = $page->collection ?? $page->parent;
+
+		return $id === null ? '' : ' data-collection="' . H::e((string) $id) . '" data-layout="' . ($this->site->isDocs($id) ? 'docs' : 'blog') . '"';
 	}
 
 	private function meta(string $kind, string $key, string $value): string
