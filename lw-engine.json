@@ -1,0 +1,9 @@
+{
+  "lang": "php",
+  "specVersion": "0.1",
+  "commands": {
+    "serve": ["{engine}/bin/serve"],
+    "link": ["php", "{engine}/bin/link"],
+    "build": ["php", "{engine}/bin/build"]
+  }
+}

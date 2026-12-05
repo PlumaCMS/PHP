@@ -2,6 +2,11 @@
 
 PHP engine for the LW CMS specification, version 0.1. No dependencies. PHP 8.3 or later.
 
+## With the lw tool
+
+`lw engine add /path/to/LWCMS-PHP` once, then `lw serve`, `lw link` and `lw build` run the
+scripts below.
+
 ## Local preview
 
 ```bash

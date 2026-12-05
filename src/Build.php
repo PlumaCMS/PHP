@@ -73,6 +73,9 @@ final class Build
 		foreach (new FilesystemIterator($from, FilesystemIterator::SKIP_DOTS) as $item) {
 			$name = $item->getFilename();
 			$code = preg_match('/\.(php\d?|phtml|phar|cgi|pl)(\.|$)/i', $name);
+			if (($name === 'index.php' || $name === '.htaccess') && ! $php && Link::wrote($item->getPathname())) {
+				continue; // a development entry point, replaced below
+			}
 			if (str_starts_with($name, '.') || $item->isLink() || ($code && ! $php)) {
 				$messages[] = "skipped {$item->getPathname()}";
 			} elseif ($item->isDir()) {
