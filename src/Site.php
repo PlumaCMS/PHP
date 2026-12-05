@@ -213,6 +213,12 @@ final class Site
 		return self::read($this->root, $page->directory . '/' . $source, 'content');
 	}
 
+	/** A hero or widget fragment, read only from inside content/. */
+	public function fragment(string $source): string
+	{
+		return self::read($this->root, $source, 'content');
+	}
+
 	/** The title a link label inherits. */
 	public function titleOf(string $href): ?string
 	{

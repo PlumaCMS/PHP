@@ -181,6 +181,41 @@ $check('docs not paged', $get('/docs/?page=2')['status'] === 404);
 $check('term page order', $order($get('/docs/section/basics/')['body']) !== [] && strpos($get('/docs/section/basics/')['body'], '<h2><a href="/docs/setup"') < strpos($get('/docs/section/basics/')['body'], '<h2><a href="/docs/zeta"'));
 $check('draft hidden', ! str_contains($list, 'Hidden'));
 
+$put('content/h.html', '<div class="container"><h1>Big</h1><img src="/assets/h.png" alt=""></div>');
+$put('content/s.html', "<!-- c -->\n<section class=\"section\" data-x=\"<p>\"><div><section></section></div></section>\n<section>two</section>\n");
+$put('content/p.html', '<p>loose <section></section></p>');
+$put('content/w.html', '<p><a href="/blog/">w</a></p>');
+$put('content/blog/index.json', json_encode(['one' => ['title' => 'One <b>', 'source' => 'b.html', 'published' => '2026-01-01', 'terms' => ['tag' => ['git']]], 'two' => ['title' => 'Two', 'source' => 'b.html', 'published' => '2026-02-01']]));
+$put('content/blog/b.html', '<p>b</p>');
+$put('site.json', json_encode([
+	'specVersion' => '0.1', 'name' => 'L', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en',
+	'taxonomies' => ['tag' => ['title' => 'Tags', 'terms' => ['git' => 'Git', 'unused' => 'Unused']]],
+	'widgets' => [
+		'footer' => [['type' => 'html', 'title' => 'About <x>', 'source' => 'content/w.html']],
+		'main' => [['type' => 'recent', 'collection' => 'blog', 'count' => 1], ['type' => 'terms', 'collection' => 'blog', 'taxonomy' => 'tag']],
+	],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'taxonomies' => ['tag'], 'sidebar' => 'main']],
+	'pages' => [
+		'/' => ['title' => 'Home', 'source' => 'content/s.html', 'hero' => 'content/h.html'],
+		'/p/' => ['title' => 'P <i>', 'source' => 'content/p.html', 'banner' => ['label' => 'Lab'], 'sidebar' => 'main'],
+	],
+]));
+$home = $get('/')['body'];
+$check('hero', str_contains($home, '<header class="hero"><div class="container"><h1>Big</h1><img src="/sub/assets/h.png"') && substr_count($home, '<h1') === 1 && ! str_contains($home, 'class="banner"'));
+$check('sections are not wrapped', str_contains($home, "</header><!-- c -->\n<section class=\"section\"") && ! str_contains($home, 'with-sidebar'));
+$p = $get('/p/')['body'];
+$check('banner', str_contains($p, '<header class="banner"><div class="container"><p class="meta">Lab</p><h1>P &lt;i&gt;</h1>'));
+$check('loose body is wrapped', str_contains($p, '<section class="section"><div class="container"><p>loose'));
+$check('recent widget', str_contains($p, '<ul><li><a href="/sub/blog/two">Two</a></li></ul>'));
+$check('terms widget', str_contains($p, 'href="/sub/blog/tag/git/">Git</a>') && ! str_contains($p, 'Unused'));
+$check('footer widget everywhere', str_contains($home, '<h2>About &lt;x&gt;</h2><p><a href="/sub/blog/">w</a>') && str_contains($get('/nope')['body'], 'class="widget"'));
+foreach (['/blog/', '/blog/one', '/blog/tag/git/'] as $uri) {
+	$check("sidebar on {$uri}", str_contains($get($uri)['body'], '<aside class="sidebar widgets">'));
+}
+foreach (['<section></section>' => true, " <!-- <p> --> <SECTION>x</SECTION>\n" => true, 'a<section></section>' => false, '<section></section><p></p>' => false, '<sections></sections>' => false, '' => false] as $html => $want) {
+	$check("sectioned {$html}", LWCMS\Engine\Renderer::sectioned((string) $html) === $want);
+}
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());

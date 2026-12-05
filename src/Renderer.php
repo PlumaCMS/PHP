@@ -18,18 +18,140 @@ final class Renderer
 		if ($page->collection !== null) {
 			return $this->listing($page, $number);
 		}
-		$docs = $page->parent !== null && $this->site->isDocs($page->parent);
-		$dated = ! $docs && ($page->type() === 'BlogPosting' || $page->type() === 'Article');
+		return $this->document($page, $page->parent === null ? $this->plainPage($page) : $this->article($page));
+	}
+
+	/** A page: a hero or banner, then the body as sections. */
+	private function plainPage(Page $page): string
+	{
+		$dated = $page->type() === 'BlogPosting' || $page->type() === 'Article';
+		$banner = $page->get('banner', []);
+		$header = $page->get('hero') !== null
+			? '<header class="hero">' . $this->rewrite($this->site->fragment($page->get('hero'))) . '</header>'
+			: $this->banner(
+				$banner['title'] ?? $page->get('title', ''),
+				isset($banner['label']) ? '<p class="meta">' . H::e($banner['label']) . '</p>' : '',
+				($subtitle = $banner['subtitle'] ?? $page->get('subtitle')) ? '<p class="subtitle">' . H::e($subtitle) . '</p>' : '',
+				$dated ? $this->byline($page) : '',
+			);
+		$body = $this->body($page);
+		if (! self::sectioned($body)) {
+			$body = '<section class="section"><div class="container">' . $body . '</div></section>';
+		}
+		$widgets = $this->widgets($page->get('sidebar'));
+
+		return $header . ($widgets === '' ? $body
+			: '<div class="container with-sidebar trailing"><div>' . $body . '</div><aside class="sidebar widgets">' . $widgets . '</aside></div>');
+	}
+
+	private function article(Page $page): string
+	{
+		$docs = $this->site->isDocs($page->parent);
 		$content = '<header class="article-header"><h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
-			. ($dated ? $this->byline($page) : '')
+			. ($docs ? '' : $this->byline($page))
 			. ($docs && $page->get('modified') ? '<p class="meta">Updated ' . $this->time($page->get('modified')) . '</p>' : '')
-			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page);
-		$main = $docs
-			? '<div class="container with-sidebar">' . $this->sidebar($page->parent, $page) . '<article class="article">' . $content . $this->pager($page) . '</article></div>'
-			: '<article class="article"><div class="container">' . $content . '</div></article>';
+			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
+			. ($docs ? $this->pager($page) : '');
+		if (! $docs && $this->sidebarOf($page->parent) === '') {
+			return '<article class="article"><div class="container">' . $content . '</div></article>';
+		}
 
-		return $this->document($page, $main);
+		return $this->beside($page->parent, $page, '<article class="article">' . $content . '</article>');
+	}
+
+	/** Puts a collection's content next to its docs navigation, its widgets, or both. */
+	private function beside(string $collection, Page $page, string $content): string
+	{
+		$widgets = $this->sidebarOf($collection);
+		if (! $this->site->isDocs($collection)) {
+			return $widgets === '' ? '<div class="container">' . $content . '</div>'
+				: '<div class="container with-sidebar trailing">' . $content . '<aside class="sidebar widgets">' . $widgets . '</aside></div>';
+		}
+		$column = $this->sidebar($collection, $page);
+		if ($widgets !== '') {
+			$column = '<div class="side">' . $column . '<aside class="widgets">' . $widgets . '</aside></div>';
+		}
+
+		return '<div class="container with-sidebar">' . $column . $content . '</div>';
+	}
+
+	private function sidebarOf(string $collection): string
+	{
+		return $this->widgets($this->site->collections()[$collection]['sidebar'] ?? null);
+	}
+
+	/** The widgets of an area, leaving out any with nothing to show. */
+	private function widgets(?string $area): string
+	{
+		$html = '';
+		foreach ($area === null ? [] : ($this->site->get('widgets', [])[$area] ?? []) as $widget) {
+			$content = match ($widget['type']) {
+				'html' => $this->rewrite($this->site->fragment($widget['source'])),
+				'recent' => $this->linkList(array_map(
+					static fn(Page $a) => [$a->path, $a->get('title', '')],
+					array_slice(array_values($this->site->articles($widget['collection'], $this->today)), 0, $widget['count'] ?? 5),
+				)),
+				'terms' => $this->linkList($this->usedTerms($widget['collection'], $widget['taxonomy'])),
+				default => throw new \RuntimeException("Unsupported widget: {$widget['type']}"),
+			};
+			if ($content !== '') {
+				$html .= '<div class="widget">' . (isset($widget['title']) ? '<h2>' . H::e($widget['title']) . '</h2>' : '') . $content . '</div>';
+			}
+		}
+
+		return $html;
+	}
+
+	/** @return list<array{string, string}> URL and label of each term with public articles. */
+	private function usedTerms(string $collection, string $taxonomy): array
+	{
+		$found = [];
+		foreach ($this->site->taxonomies()[$taxonomy]['terms'] ?? [] as $term => $label) {
+			if ($this->site->hasTermPage($collection, $taxonomy, (string) $term, $this->today)) {
+				$found[] = [$this->site->termUrl($collection, $taxonomy, (string) $term), $label];
+			}
+		}
+
+		return $found;
+	}
+
+	/** @param array<array{string, string}> $links */
+	private function linkList(array $links): string
+	{
+		$html = '';
+		foreach ($links as [$url, $label]) {
+			$html .= '<li><a href="' . H::url($this->site->href($url)) . '">' . H::e($label) . '</a></li>';
+		}
+
+		return $html === '' ? '' : "<ul>{$html}</ul>";
+	}
+
+	private function banner(string $title, string $above = '', string ...$below): string
+	{
+		return '<header class="banner"><div class="container">' . $above . '<h1>' . H::e($title) . '</h1>' . implode('', $below) . '</div></header>';
+	}
+
+	/** Whether everything in a body, apart from comments and space, is inside top-level sections. */
+	public static function sectioned(string $body): bool
+	{
+		// Attribute values are matched whole, so markup quoted inside them is not read as tags.
+		preg_match_all('~<!--.*?-->|</?[a-zA-Z](?:"[^"]*"|\'[^\']*\'|[^\'">])*>|[^<]+|<~s', $body, $tokens);
+		$depth = 0;
+		$found = false;
+		foreach ($tokens[0] as $token) {
+			if (str_starts_with($token, '<!--')) {
+				continue;
+			}
+			if (preg_match('~^<(/?)section(?=[\s/>])~i', $token, $tag) === 1) {
+				$depth = max(0, $depth + ($tag[1] === '' ? 1 : -1));
+				$found = true;
+			} elseif ($depth === 0 && trim($token) !== '') {
+				return false;
+			}
+		}
+
+		return $found;
 	}
 
 	public function notFound(): string
@@ -52,12 +174,15 @@ final class Renderer
 		if ($number < 1 || $number > $pages) {
 			return null;
 		}
-		$main = '<section class="section"><h1>' . H::e($page->get('title', '')) . '</h1>'
-			. ($page->term === null ? '' : '<p class="meta">' . H::e($this->site->taxonomies()[$page->term[0]]['title']) . ' · <a href="'
+		$header = $this->banner(
+			$page->get('title', ''),
+			'',
+			$page->term === null ? '' : '<p class="meta">' . H::e($this->site->taxonomies()[$page->term[0]]['title']) . ' · <a href="'
 				. H::url($this->site->href($this->site->collections()[$page->collection]['path'])) . '">'
-				. H::e($this->site->collections()[$page->collection]['title']) . '</a></p>')
-			. ($page->get('description') ? '<p class="lead">' . H::e($page->get('description')) . '</p>' : '')
-			. '<div class="collection">';
+				. H::e($this->site->collections()[$page->collection]['title']) . '</a></p>',
+			$page->get('description') ? '<p class="lead">' . H::e($page->get('description')) . '</p>' : '',
+		);
+		$main = '<section class="section"><div class="collection">';
 		foreach (array_slice($articles, ($number - 1) * $size, $size) as $article) {
 			$main .= '<article class="collection-item"><h2><a href="' . H::url($this->site->href($article->path)) . '">'
 				. H::e($article->get('title', '')) . '</a></h2>' . ($docs ? '' : $this->byline($article))
@@ -75,11 +200,8 @@ final class Renderer
 		}
 
 		$main .= '</section>';
-		$main = $docs
-			? '<div class="container with-sidebar">' . $this->sidebar($page->collection, $page) . $main . '</div>'
-			: '<div class="container">' . $main . '</div>';
 
-		return $this->document($page, $main, number: $number);
+		return $this->document($page, $header . $this->beside($page->collection, $page, $main), number: $number);
 	}
 
 	/** Every public article of a docs collection, grouped if the collection asks for it. */
@@ -175,8 +297,12 @@ final class Renderer
 	/** Bodies are trusted author HTML (OUT-2). Only site-relative URLs are rewritten. */
 	private function body(Page $page): string
 	{
+		return $this->rewrite($this->site->body($page));
+	}
+
+	private function rewrite(string $body): string
+	{
 		$base = $this->site->basePath();
-		$body = $this->site->body($page);
 
 		return $base === '' ? $body : preg_replace_callback(
 			'#(\s(?:href|src|poster)\s*=\s*["\'])/(?!/)#i',
@@ -238,6 +364,10 @@ final class Renderer
 		$footer = '';
 		foreach ($site->get('footer', []) as $group) {
 			$footer .= '<nav aria-label="' . H::e($group['label']) . '"><p>' . H::e($group['label']) . '</p>' . $this->links($group['links'], $page) . '</nav>';
+		}
+		$widgets = $this->widgets('footer');
+		if ($widgets !== '') {
+			$footer = '<div class="widgets">' . $widgets . '</div>' . $footer;
 		}
 		$navigation = $site->get('navigation', []);
 
