@@ -12,6 +12,17 @@ php tests/run.php
 `LW_SITE_URL` overrides `site.url` per environment; `bin/serve` sets it to localhost.
 The router is for PHP's built-in server only.
 
+## Run a site under your own web server
+
+```bash
+bin/link /path/to/site http://localhost/path/to/site/public/
+```
+
+Writes `public/index.php` and `public/.htaccess` into the site, then open that URL. Content
+changes show immediately. The two files hold this machine's paths: do not commit or deploy them
+(`bin/build` replaces them). Apache needs `mod_rewrite` and `AllowOverride All`. Use this for
+development only, since a web root above `public/` also exposes `site.json` and `content/`.
+
 ## Production
 
 ```bash

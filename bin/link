@@ -1,0 +1,20 @@
+#!/usr/bin/env php
+<?php
+
+/** Lets a web server run a site in place: bin/link <site directory> <URL of its public folder> */
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/src/autoload.php';
+
+try {
+	if ($argc !== 3) {
+		throw new RuntimeException('Usage: bin/link <site directory> <URL>, such as http://localhost/my-site/public/');
+	}
+	foreach (LWCMS\Engine\Link::run($argv[1], $argv[2]) as $line) {
+		echo $line, "\n";
+	}
+} catch (Throwable $error) {
+	fwrite(STDERR, $error->getMessage() . "\n");
+	exit(1);
+}

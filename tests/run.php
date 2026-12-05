@@ -105,6 +105,18 @@ foreach ([$dir, "{$dir}/out", dirname($dir)] as $bad) {
 }
 exec('rm -rf ' . escapeshellarg($out));
 
+LWCMS\Engine\Link::run($dir, 'http://localhost/x/public');
+LWCMS\Engine\Link::run($dir, 'http://localhost/x/public');
+$check('entry point', str_contains((string) file_get_contents("{$dir}/public/index.php"), "'http://localhost/x/public/'") && is_file("{$dir}/public/.htaccess"));
+exec(PHP_BINARY . ' -l ' . escapeshellarg("{$dir}/public/index.php"), $lint, $code);
+$check('entry point parses', $code === 0);
+$put('public/index.php', '<?php // mine');
+try {
+	LWCMS\Engine\Link::run($dir, 'http://localhost/');
+	$check('keeps a hand-written index.php', false);
+} catch (RuntimeException) {
+}
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
