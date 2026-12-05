@@ -19,6 +19,7 @@ $put = static function (string $name, string $data) use ($dir): void {
 };
 $put('site.json', json_encode([
 	'specVersion' => '0.1', 'name' => 'S <x>', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en',
+	'styles' => ['/assets/theme/theme.css'],
 	'navigation' => [['href' => '/'], ['href' => '/blog/'], ['label' => 'bad', 'href' => 'javascript:alert(1)']],
 	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'index' => 'content/blog/index.json']],
 	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/home.html'], '/leak/' => ['title' => 'Leak', 'source' => 'site.json.html']],
@@ -49,6 +50,8 @@ $check('base path applied', str_contains($home['body'], 'href="/sub/blog/"') && 
 $check('unsafe scheme dropped', ! str_contains($home['body'], 'javascript:'));
 $check('inherited label', str_contains($home['body'], '>Blog</a>'));
 $check('canonical from site url', str_contains($home['body'], '<link rel="canonical" href="https://example.com/sub/">'));
+$check('site styles', str_contains($home['body'], '<link rel="stylesheet" href="/sub/assets/theme/theme.css">'));
+$check('no BEM notation', ! preg_match('/class="[^"]*(--|__)/', $home['body']));
 $check('security headers', isset($home['headers']['Content-Security-Policy'], $home['headers']['X-Content-Type-Options']));
 
 $article = $get('/blog/old');

@@ -6,7 +6,7 @@ namespace LWCMS\Engine;
 
 use LWCMS\Engine\Html as H;
 
-/** Renders the standard layout. Class names are provisional until CLASS-SPEC is written. */
+/** Renders the standard layout, using the classes in CLASS-SPEC. */
 final class Renderer
 {
 	public function __construct(private readonly Site $site, private readonly string $today)
@@ -20,7 +20,7 @@ final class Renderer
 		}
 		$article = $page->type() === 'BlogPosting' || $page->type() === 'Article';
 		$main = '<article class="article"><div class="container"><header class="article-header">'
-			. '<h1 class="heading">' . H::e($page->get('title', '')) . '</h1>'
+			. '<h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
 			. ($article ? $this->byline($page) : '')
 			. '</header><div class="article-body">' . $this->body($page) . '</div></div></article>';
@@ -31,7 +31,7 @@ final class Renderer
 	public function notFound(): string
 	{
 		$page = new Page('/404', ['title' => 'Page not found', 'index' => false], '.', 'WebPage');
-		$main = '<section class="section"><div class="container"><h1 class="heading">Page not found</h1>'
+		$main = '<section class="section"><div class="container"><h1>Page not found</h1>'
 			. '<p><a href="' . H::url($this->site->href('/')) . '">Go to the home page</a></p></div></section>';
 
 		return $this->document($page, $main, canonical: false);
@@ -45,15 +45,15 @@ final class Renderer
 		if ($number < 1 || $number > $pages) {
 			return null;
 		}
-		$main = '<section class="section"><div class="container"><h1 class="heading">' . H::e($page->get('title', '')) . '</h1>'
+		$main = '<section class="section"><div class="container"><h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('description') ? '<p class="lead">' . H::e($page->get('description')) . '</p>' : '')
 			. '<div class="collection">';
 		foreach (array_slice($articles, ($number - 1) * $size, $size) as $article) {
-			$main .= '<article class="collection-item"><h2 class="heading"><a href="' . H::url($this->site->href($article->path)) . '">'
+			$main .= '<article class="collection-item"><h2><a href="' . H::url($this->site->href($article->path)) . '">'
 				. H::e($article->get('title', '')) . '</a></h2>' . $this->byline($article)
 				. ($article->get('summary') ? '<p>' . H::e($article->get('summary')) . '</p>' : '') . '</article>';
 		}
-		$main .= $articles === [] ? '<p class="muted">No articles yet.</p>' : '';
+		$main .= $articles === [] ? '<p class="meta">No articles yet.</p>' : '';
 		$main .= '</div>';
 		if ($pages > 1) {
 			$main .= '<nav class="pagination" aria-label="Pagination"><ul>';
@@ -82,7 +82,7 @@ final class Renderer
 			$parts[] = '<span>' . H::e($name) . '</span>';
 		}
 
-		return $parts === [] ? '' : '<p class="muted">' . implode(' · ', $parts) . '</p>';
+		return $parts === [] ? '' : '<p class="meta">' . implode(' · ', $parts) . '</p>';
 	}
 
 	/** Bodies are trusted author HTML (OUT-2). Only site-relative URLs are rewritten. */
@@ -127,7 +127,7 @@ final class Renderer
 		foreach ($site->get('icons', []) as $icon) {
 			$head .= '<link rel="' . H::e($icon['rel'] ?? 'icon') . '" href="' . H::url($site->href($icon['src'])) . '">';
 		}
-		foreach ($page->get('styles', []) as $style) {
+		foreach ([...$site->get('styles', []), ...$page->get('styles', [])] as $style) {
 			$head .= '<link rel="stylesheet" href="' . H::url($site->href($style)) . '">';
 		}
 		foreach ($page->get('scripts', []) as $script) {
@@ -168,10 +168,10 @@ final class Renderer
 	/** @param list<array{href: string, label?: string}> $links */
 	private function links(array $links, Page $current): string
 	{
-		$html = '<ul class="nav">';
+		$html = '<ul>';
 		foreach ($links as $link) {
 			$active = Site::normalize($link['href']) === Site::normalize($current->path);
-			$html .= '<li class="nav-item"><a class="nav-link" href="' . H::url($this->site->href($link['href'])) . '"'
+			$html .= '<li><a href="' . H::url($this->site->href($link['href'])) . '"'
 				. ($active ? ' aria-current="page"' : '') . '>'
 				. H::e($link['label'] ?? $this->site->titleOf($link['href']) ?? $link['href']) . '</a></li>';
 		}
