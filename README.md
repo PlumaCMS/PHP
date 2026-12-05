@@ -68,5 +68,4 @@ Pages, collection listings with pagination, articles, 404, draft and future-date
 
 ## Not yet
 
-Themes and CSS, generated `lw-` elements, forms and CSRF, category and topic archives,
-feeds, Markdown bodies.
+See `ROADMAP.md` in the LWCMS specification project.
