@@ -58,7 +58,8 @@ location ~ /\.(?!well-known/) { return 404; }
 
 The Apache setup has been tested; the nginx example has not.
 
-`LW_SITE_URL` overrides `site.url` if set in the server environment.
+`LW_SITE_URL` overrides `site.url`. Set it in the server environment or in `.env` at the top of the
+build output, which rebuilding keeps.
 
 Validate sites with `lw validate`. The engine expects a valid site and does only the checks
 it needs to stay safe.

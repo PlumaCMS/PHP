@@ -21,13 +21,14 @@ final class Engine
 	 *
 	 * @return array{status: int, headers: array<string, string>, body: string}
 	 */
-	public static function handle(string $siteDir, string $method, string $uri, ?string $urlOverride = null, ?string $today = null): array
+	public static function handle(string $siteDir, string $method, string $uri, ?string $urlOverride = null, ?string $today = null, ?string $envFile = null): array
 	{
 		try {
 			if ($method !== 'GET' && $method !== 'HEAD') {
 				return self::response(405, 'Method not allowed', ['Allow' => 'GET, HEAD']);
 			}
-			$site = Site::load($siteDir, $urlOverride);
+			$env = Env::load($envFile ?? $siteDir . '/.env');
+			$site = Site::load($siteDir, $urlOverride ?? $env->get('LW_SITE_URL'));
 			$today ??= $site->today();
 			$renderer = new Renderer($site, $today);
 

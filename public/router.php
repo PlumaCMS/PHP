@@ -23,7 +23,7 @@ if ($file !== false && str_starts_with($file, $public . '/') && is_file($file)) 
 	return true;
 }
 
-$response = LWCMS\Engine\Engine::handle($site, $_SERVER['REQUEST_METHOD'], $uri, getenv('LW_SITE_URL') ?: null);
+$response = LWCMS\Engine\Engine::handle($site, $_SERVER['REQUEST_METHOD'], $uri);
 http_response_code($response['status']);
 foreach ($response['headers'] as $name => $value) {
 	header("{$name}: {$value}");

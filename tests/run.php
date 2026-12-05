@@ -84,6 +84,25 @@ foreach (['/blog/?tag=dev-ops', '/blog/index.php?tag=Dev%20%3COps%3E', '/blog/ta
 $map = $get('/sitemap.xml')['body'];
 $check('term in sitemap', str_contains($map, '<loc>https://example.com/sub/blog/tag/dev-ops/</loc>') && ! preg_match('#tag/(empty|future)#', $map));
 
+$cases = json_decode((string) file_get_contents((getenv('LW_SPEC') ?: dirname(__DIR__, 2) . '/LWCMS') . '/conformance/env.json'), true, flags: JSON_THROW_ON_ERROR);
+foreach ($cases as $case) {
+	try {
+		$got = LWCMS\Engine\Env::parse($case['input']);
+		$check("env {$case['name']}", ($case['values'] ?? null) === $got);
+	} catch (RuntimeException $error) {
+		$check("env {$case['name']}", ($case['line'] ?? 0) === $error->getCode() && ! str_contains($error->getMessage(), 'nonsense'));
+	}
+}
+$put('.env', "LW_SITE_URL=https://env.example/\n");
+$check('url from .env', str_contains($get('/sitemap.xml')['body'], '<loc>https://env.example/'));
+putenv('LW_SITE_URL=https://real.example/');
+$check('real environment wins', str_contains($get('/sitemap.xml')['body'], '<loc>https://real.example/'));
+putenv('LW_SITE_URL');
+$put('.env', "broken secretvalue\n");
+$r = $get('/');
+$check('bad .env fails closed', $r['status'] === 500 && ! str_contains($r['body'], 'secretvalue'));
+unlink("{$dir}/.env");
+
 $check('post refused', $get('/', 'POST')['status'] === 405);
 $check('head has no body', $get('/', 'HEAD')['body'] === '');
 

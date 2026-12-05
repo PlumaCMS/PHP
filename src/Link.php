@@ -38,7 +38,9 @@ final class Link
 				. "http_response_code(\$response['status']);\n"
 				. "foreach (\$response['headers'] as \$name => \$value) {\n\theader(\"{\$name}: {\$value}\");\n}\n"
 				. "echo \$response['body'];\n",
-			"{$public}/.htaccess" => (string) file_get_contents($engine . '/templates/htaccess'),
+			// Development web roots are often above the site. Only public/ may be reached.
+			"{$site->root}/.htaccess" => '# ' . self::MARKER . ". Do not edit or commit.\nRequire all denied\n",
+			"{$public}/.htaccess" => file_get_contents($engine . '/templates/htaccess') . "\n# Development only: the site directory above denies everything.\nRequire all granted\n",
 		];
 		// Check everything before writing anything.
 		foreach (array_keys($files) as $file) {
@@ -58,7 +60,7 @@ final class Link
 		return [
 			"linked {$public} to the engine at {$engine}",
 			"open {$site->url}",
-			'For development only: if the web root is above public/, site.json and content/ can be downloaded.',
+			'For development only. Apache is told to serve nothing outside public/; other servers need their own rule.',
 		];
 	}
 }

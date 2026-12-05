@@ -12,7 +12,7 @@ $response = LWCMS\Engine\Engine::handle(
 	dirname(__DIR__) . '/site',
 	$_SERVER['REQUEST_METHOD'] ?? 'GET',
 	$_SERVER['REQUEST_URI'] ?? '/',
-	getenv('LW_SITE_URL') ?: null,
+	envFile: dirname(__DIR__) . '/.env', // kept across rebuilds
 );
 http_response_code($response['status']);
 foreach ($response['headers'] as $name => $value) {
