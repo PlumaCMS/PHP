@@ -1,0 +1,10 @@
+#!/bin/sh
+# Serves a site locally: bin/serve <site directory> [port]
+set -eu
+[ $# -ge 1 ] || { echo "Usage: bin/serve <site directory> [port]" >&2; exit 2; }
+engine=$(cd "$(dirname "$0")/.." && pwd)
+LW_SITE=$(cd "$1" && pwd)
+export LW_SITE
+port=${2:-8000}
+export LW_SITE_URL="${LW_SITE_URL:-http://localhost:$port/}"
+exec php -S "localhost:$port" "$engine/public/router.php"

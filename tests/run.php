@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/src/autoload.php';
+
+use LWCMS\Engine\Engine;
+
+set_error_handler(static fn(int $n, string $m, string $f, int $l) => throw new ErrorException($m, 0, $n, $f, $l));
+ini_set('error_log', '/dev/null');
+
+$dir = sys_get_temp_dir() . '/lwcms-test-' . bin2hex(random_bytes(6));
+$put = static function (string $name, string $data) use ($dir): void {
+	$parent = dirname("{$dir}/{$name}");
+	if (! is_dir($parent)) {
+		mkdir($parent, 0o755, true);
+	}
+	file_put_contents("{$dir}/{$name}", $data);
+};
+$put('site.json', json_encode([
+	'specVersion' => '0.1', 'name' => 'S <x>', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en',
+	'navigation' => [['href' => '/'], ['href' => '/blog/'], ['label' => 'bad', 'href' => 'javascript:alert(1)']],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'index' => 'content/blog/index.json']],
+	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/home.html'], '/leak/' => ['title' => 'Leak', 'source' => 'site.json.html']],
+]));
+$put('content/home.html', '<p><a href="/blog/">b</a> <a href="//other.example/">o</a></p>');
+$put('site.json.html', 'SECRET');
+$put('content/blog/index.json', json_encode([
+	'old' => ['title' => 'Old </script><b>', 'source' => 'old.html', 'published' => '2026-01-01'],
+	'new' => ['title' => 'New', 'source' => 'old.html', 'published' => '2026-02-01'],
+	'later' => ['title' => 'Later', 'source' => 'old.html', 'published' => '2999-01-01'],
+	'draft' => ['title' => 'Draft', 'source' => 'old.html', 'draft' => true],
+]));
+$put('content/blog/old.html', '<h2>Body</h2>');
+
+$failed = 0;
+$check = static function (string $name, bool $ok) use (&$failed): void {
+	if (! $ok) {
+		$failed++;
+		echo "FAIL {$name}\n";
+	}
+};
+$get = static fn(string $uri, string $method = 'GET') => Engine::handle($dir, $method, $uri, null, '2026-12-05');
+
+$home = $get('/sub/');
+$check('home', $home['status'] === 200);
+$check('site name escaped', str_contains($home['body'], 'S &lt;x&gt;') && ! str_contains($home['body'], 'S <x>'));
+$check('base path applied', str_contains($home['body'], 'href="/sub/blog/"') && str_contains($home['body'], 'href="//other.example/"'));
+$check('unsafe scheme dropped', ! str_contains($home['body'], 'javascript:'));
+$check('inherited label', str_contains($home['body'], '>Blog</a>'));
+$check('canonical from site url', str_contains($home['body'], '<link rel="canonical" href="https://example.com/sub/">'));
+$check('security headers', isset($home['headers']['Content-Security-Policy'], $home['headers']['X-Content-Type-Options']));
+
+$article = $get('/blog/old');
+$check('article', $article['status'] === 200 && str_contains($article['body'], '<h2>Body</h2>'));
+$check('title and JSON-LD escaped', ! str_contains($article['body'], '</script><b>'));
+$check('one h1', substr_count($article['body'], '<h1') === 1);
+
+$list = $get('/blog/');
+$check('newest first, paged', str_contains($list['body'], '>New</a>') && ! str_contains($list['body'], 'Old &lt;'));
+$check('second page', $get('/blog/?page=2')['status'] === 200);
+foreach (['/blog/?page=3', '/blog/?page[]=1', '/blog/later', '/blog/draft', '/nope', '/blog/../site.json'] as $uri) {
+	$check("404 {$uri}", $get($uri)['status'] === 404);
+}
+$leak = $get('/leak/');
+$check('body outside content refused', $leak['status'] === 500 && ! str_contains($leak['body'], 'SECRET') && ! str_contains($leak['body'], $dir));
+$check('post refused', $get('/', 'POST')['status'] === 405);
+$check('head has no body', $get('/', 'HEAD')['body'] === '');
+
+$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+foreach ($files as $file) {
+	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+}
+rmdir($dir);
+
+echo $failed === 0 ? "PASS\n" : "{$failed} failed\n";
+exit($failed === 0 ? 0 : 1);
