@@ -10,7 +10,36 @@ php tests/run.php
 ```
 
 `LW_SITE_URL` overrides `site.url` per environment; `bin/serve` sets it to localhost.
-The router is for PHP's built-in server only. A production front controller is not written yet.
+The router is for PHP's built-in server only.
+
+## Production
+
+```bash
+lw validate /path/to/site
+bin/build /path/to/site /path/to/output
+```
+
+Point the web server's document root at `output/public`. `engine/` and `site/` sit above it and
+are not web accessible. The output is generated: rebuilding deletes and recreates it, so keep
+nothing else there. Rebuild after any content change.
+
+Apache needs `mod_rewrite` and `AllowOverride All` for the generated `.htaccess`. For nginx:
+
+```nginx
+root /path/to/output/public;
+location / { try_files $uri @engine; }
+location @engine {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+    fastcgi_pass unix:/run/php/php-fpm.sock;
+}
+location ~ \.php$ { try_files /nonexistent @engine; }
+location ~ /\.(?!well-known/) { return 404; }
+```
+
+The Apache setup has been tested; the nginx example has not.
+
+`LW_SITE_URL` overrides `site.url` if set in the server environment.
 
 Validate sites with `lw validate`. The engine expects a valid site and does only the checks
 it needs to stay safe.
@@ -18,9 +47,10 @@ it needs to stay safe.
 ## Done
 
 Pages, collection listings with pagination, articles, 404, draft and future-dated posts,
-`<head>` metadata and JSON-LD for articles, security headers.
+`<head>` metadata and JSON-LD for articles, security headers, redirects, live `sitemap.xml` and
+`robots.txt`, production build.
 
 ## Not yet
 
 Themes and CSS, generated `lw-` elements, forms and CSRF, category and topic archives,
-sitemap, feeds, robots.txt, redirects, Markdown bodies, production deployment.
+feeds, Markdown bodies.

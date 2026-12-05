@@ -20,8 +20,9 @@ $put = static function (string $name, string $data) use ($dir): void {
 $put('site.json', json_encode([
 	'specVersion' => '0.1', 'name' => 'S <x>', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'timezone' => 'America/Chicago',
 	'styles' => ['/assets/theme/theme.css'],
+	'redirects' => ['/old-page' => '/', '/away' => 'https://other.example/x'],
 	'navigation' => [['href' => '/'], ['href' => '/blog/'], ['label' => 'bad', 'href' => 'javascript:alert(1)']],
-	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'index' => 'content/blog/index.json']],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'redirectQuery' => 'article', 'index' => 'content/blog/index.json']],
 	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/home.html'], '/leak/' => ['title' => 'Leak', 'source' => 'site.json.html']],
 ]));
 $put('content/home.html', '<p><a href="/blog/">b</a> <a href="//other.example/">o</a></p>');
@@ -71,6 +72,38 @@ $loaded = LWCMS\Engine\Site::load($dir);
 $check('site time zone', $loaded->today(new DateTimeImmutable('2026-12-05 03:00 UTC')) === '2026-12-04');
 $check('post refused', $get('/', 'POST')['status'] === 405);
 $check('head has no body', $get('/', 'HEAD')['body'] === '');
+
+foreach (['/sub/blog/?article=old', '/sub/blog/index.php?article=old'] as $uri) {
+	$r = $get($uri);
+	$check("old link {$uri}", $r['status'] === 301 && $r['headers']['Location'] === '/sub/blog/old');
+}
+foreach (['/blog/?article=draft', '/blog/?article=later', '/blog/?article=../x', '/blog/?article[]=old', '/blog/index.php?article=nope'] as $uri) {
+	$check("no redirect {$uri}", $get($uri)['status'] === 404);
+}
+$check('listed redirect', $get('/old-page/')['headers']['Location'] === '/sub/' && $get('/away')['headers']['Location'] === 'https://other.example/x');
+$check('index.php', $get('/blog/index.php')['headers']['Location'] === '/sub/blog/');
+$map = $get('/sitemap.xml');
+$check('sitemap', $map['status'] === 200 && str_starts_with($map['headers']['Content-Type'], 'application/xml')
+	&& str_contains($map['body'], '<loc>https://example.com/sub/blog/new</loc>') && ! preg_match('/later|draft/', $map['body']));
+$check('robots', str_contains($get('/robots.txt')['body'], 'Sitemap: https://example.com/sub/sitemap.xml'));
+
+$out = $dir . '-build';
+mkdir("{$dir}/public/assets", 0o755, true);
+$put('public/assets/a.txt', 'a');
+$put('public/assets/shell.php', '<?php');
+$put('public/.env', 'x');
+LWCMS\Engine\Build::run($dir, $out);
+LWCMS\Engine\Build::run($dir, $out);
+$check('build layout', is_file("{$out}/public/index.php") && is_file("{$out}/engine/Engine.php") && is_file("{$out}/site/site.json") && is_file("{$out}/public/assets/a.txt"));
+$check('build skips code and hidden files', ! file_exists("{$out}/public/assets/shell.php") && ! file_exists("{$out}/public/.env"));
+foreach ([$dir, "{$dir}/out", dirname($dir)] as $bad) {
+	try {
+		LWCMS\Engine\Build::run($dir, $bad);
+		$check("build refuses {$bad}", false);
+	} catch (RuntimeException) {
+	}
+}
+exec('rm -rf ' . escapeshellarg($out));
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {

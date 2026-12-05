@@ -38,9 +38,20 @@ final class Engine
 				$path = substr($path, strlen($base));
 			}
 			parse_str($query, $params);
+
+			$router = new Router($site, $today);
+			if (($target = $router->redirect($path, $params)) !== null) {
+				return self::finish($method, self::response(301, '', ['Location' => $target]));
+			}
+			if ($path === '/sitemap.xml') {
+				return self::finish($method, self::response(200, (new Discovery($site, $today))->sitemap(), ['Content-Type' => 'application/xml; charset=utf-8']));
+			}
+			if ($path === '/robots.txt') {
+				return self::finish($method, self::response(200, (new Discovery($site, $today))->robots(), ['Content-Type' => 'text/plain; charset=utf-8']));
+			}
 			$number = $params['page'] ?? '1';
 
-			$page = $site->find($path, $today);
+			$page = $router->isDeadArticle($path, $params) ? null : $site->find($path, $today);
 			$html = $page !== null && is_string($number) && ctype_digit($number) ? $renderer->page($page, (int) $number) : null;
 			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response(200, $html);
 		} catch (Throwable $error) {
@@ -48,6 +59,11 @@ final class Engine
 			error_log('LWCMS: ' . $error);
 			$response = self::response(500, 'Something went wrong.');
 		}
+		return self::finish($method, $response);
+	}
+
+	private static function finish(string $method, array $response): array
+	{
 		if ($method === 'HEAD') {
 			$response['body'] = '';
 		}
@@ -58,6 +74,6 @@ final class Engine
 	/** @param array<string, string> $headers */
 	private static function response(int $status, string $body, array $headers = []): array
 	{
-		return ['status' => $status, 'headers' => self::HEADERS + $headers, 'body' => $body];
+		return ['status' => $status, 'headers' => $headers + self::HEADERS, 'body' => $body];
 	}
 }
