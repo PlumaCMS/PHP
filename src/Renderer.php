@@ -55,18 +55,18 @@ final class Renderer
 			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
 			. ($docs ? $this->pager($page) : '<p class="back"><a href="' . H::url($this->site->href($collection['path'])) . '">'
 				. H::e($this->label('back', ['{collection}' => $collection['title']])) . '</a></p>');
-		$after = $docs ? '' : $this->below($collection['after'] ?? null);
-		if (! $docs && $this->widgets($collection['articleSidebar'] ?? null) === '') {
+		$after = $this->below($page->parent, 'single');
+		if (! $docs && $this->placed($page->parent, 'single', 'side') === '') {
 			return '<article class="article"><div class="container">' . $content . '</div></article>' . $after;
 		}
 
-		return $this->beside($page->parent, $page, '<article class="article">' . $content . '</article>', $docs ? 'sidebar' : 'articleSidebar') . $after;
+		return $this->beside($page->parent, $page, '<article class="article">' . $content . '</article>', 'single') . $after;
 	}
 
 	/** Puts a collection's content next to its docs navigation, its widgets, or both. */
-	private function beside(string $collection, Page $page, string $content, string $area = 'sidebar'): string
+	private function beside(string $collection, Page $page, string $content, string $where = 'index'): string
 	{
-		$widgets = $this->widgets($this->site->collections()[$collection][$area] ?? null);
+		$widgets = $this->placed($collection, $where, 'side');
 		if (! $this->site->isDocs($collection)) {
 			return $widgets === '' ? '<div class="container">' . $content . '</div>'
 				: '<div class="container with-sidebar trailing">' . $content . '<aside class="sidebar widgets">' . $widgets . '</aside></div>';
@@ -79,10 +79,23 @@ final class Renderer
 		return '<div class="container with-sidebar">' . $column . $content . '</div>';
 	}
 
-	/** An area of widgets below the content, or nothing. */
-	private function below(?string $area): string
+	/** The widgets a collection shows at a position, on its index or on single articles (WID-7). */
+	private function placed(string $collection, string $where, string $position): string
 	{
-		$widgets = $this->widgets($area);
+		$html = '';
+		foreach ($this->site->collections()[$collection]['areas'] ?? [] as $placement) {
+			if (($placement['position'] ?? 'side') === $position && in_array($where, $placement['location'] ?? ['index', 'single'], true)) {
+				$html .= $this->widgets($placement['area']);
+			}
+		}
+
+		return $html;
+	}
+
+	/** The areas a collection shows below its content, or nothing. */
+	private function below(string $collection, string $where): string
+	{
+		$widgets = $this->placed($collection, $where, 'below');
 
 		return $widgets === '' ? '' : '<aside class="after"><div class="container"><div class="widgets">' . $widgets . '</div></div></aside>';
 	}
@@ -209,9 +222,7 @@ final class Renderer
 		$main .= $this->pagination($page, $number, $pages);
 		$main .= '</section>';
 
-		$collection = $this->site->collections()[$page->collection];
-
-		return $this->document($page, $header . $this->beside($page->collection, $page, $main) . ($docs ? '' : $this->below($collection['indexAfter'] ?? null)), number: $number, neighbors: $pages);
+		return $this->document($page, $header . $this->beside($page->collection, $page, $main) . $this->below($page->collection, 'index'), number: $number, neighbors: $pages);
 	}
 
 	/** Every public article of a docs collection, grouped if the collection asks for it. */
