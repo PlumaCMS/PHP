@@ -25,6 +25,8 @@ final class Link
 		$site = Site::load($siteDir, $url);
 		$engine = dirname(__DIR__);
 		$public = $site->root . '/public';
+		// A site that loads its engine through Composer has an entry point of its own.
+		$own = is_file("{$public}/index.php") && ! self::wrote("{$public}/index.php");
 		$files = [
 			"{$public}/index.php" => "<?php\n\n// " . self::MARKER . " for this machine. Do not edit or commit.\n\n"
 				. "declare(strict_types=1);\n\n"
@@ -42,6 +44,9 @@ final class Link
 			"{$site->root}/.htaccess" => '# ' . self::MARKER . ". Do not edit or commit.\nRequire all denied\n",
 			"{$public}/.htaccess" => file_get_contents($engine . '/templates/htaccess') . "\n# Development only: the site directory above denies everything.\nRequire all granted\n",
 		];
+		if ($own) {
+			unset($files["{$public}/index.php"]);
+		}
 		// Check everything before writing anything.
 		foreach (array_keys($files) as $file) {
 			if (is_link($file) || (file_exists($file) && ! self::wrote($file))) {
@@ -58,7 +63,7 @@ final class Link
 		}
 
 		return [
-			"linked {$public} to the engine at {$engine}",
+			$own ? "{$public}/index.php is the site's own entry point; run composer install if vendor/ is missing" : "linked {$public} to the engine at {$engine}",
 			"open {$site->url}",
 			'For development only. Apache is told to serve nothing outside public/; other servers need their own rule.',
 		];

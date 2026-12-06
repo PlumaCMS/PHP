@@ -10,6 +10,13 @@ PHP engine for the LW CMS specification, version 0.1. No dependencies. PHP 8.3 o
 `lw engine add /path/to/LWCMS-PHP` once, then `lw serve`, `lw link` and `lw build` run the
 scripts below.
 
+## As a Composer package
+
+A site names the engine in its `composer.json` and loads it through `vendor/autoload.php`;
+`lw create site --engine php` writes both. Update the engine with `composer update lwcms/engine-php`.
+Commit `composer.json` and `composer.lock`, never `vendor/`. `vendor/bin/lw-site [port]` previews the
+site from its own directory. The package is fetched from the git repository until it is on Packagist.
+
 ## Local preview
 
 ```bash

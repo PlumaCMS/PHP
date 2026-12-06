@@ -152,11 +152,15 @@ $check('entry point', str_contains((string) file_get_contents("{$dir}/public/ind
 exec(PHP_BINARY . ' -l ' . escapeshellarg("{$dir}/public/index.php"), $lint, $code);
 $check('entry point parses', $code === 0);
 $put('public/index.php', '<?php // mine');
+$messages = LWCMS\Engine\Link::run($dir, 'http://localhost/');
+$check('keeps the site\'s own entry point', file_get_contents("{$dir}/public/index.php") === '<?php // mine' && str_contains($messages[0], 'own entry point'));
+$put('public/.htaccess', 'mine');
 try {
 	LWCMS\Engine\Link::run($dir, 'http://localhost/');
-	$check('keeps a hand-written index.php', false);
+	$check('keeps a hand-written .htaccess', false);
 } catch (RuntimeException) {
 }
+unlink("{$dir}/public/.htaccess");
 
 $put('site.json', json_encode([
 	'specVersion' => '0.1', 'name' => 'D', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
@@ -291,6 +295,17 @@ $check('listing banner', str_contains($get('/blog/')['body'], '<h1>The &lt;Blog&
 $check('current marked', str_contains($get('/blog/page/5/')['body'], '<a aria-current="page" href="/blog/page/5/">5</a>'));
 $check('labels', str_contains($get('/blog/page/5/')['body'], 'rel="next" href="/blog/page/6/">Siguiente</a>') && str_contains($get('/blog/')['body'], 'aria-label="Leer más: Post 9">Leer más</a>') && str_contains($get('/blog/p1')['body'], '>Volver a Blog</a>'));
 $check('sitemap lists only the first page', ! str_contains($get('/sitemap.xml')['body'], '/page/'));
+
+$entry = sys_get_temp_dir() . '/lwcms-entry-' . bin2hex(random_bytes(6));
+mkdir("{$entry}/content", 0o755, true);
+file_put_contents("{$entry}/content/h.html", '<p>hi</p>');
+file_put_contents("{$entry}/site.json", json_encode(['specVersion' => '0.1', 'name' => 'E', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en', 'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html']]]));
+$r = LWCMS\Engine\Entry::respond($entry, ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+$check('entry helper', $r['status'] === 200 && str_contains($r['body'], '<p>hi</p>'));
+unlink("{$entry}/content/h.html");
+unlink("{$entry}/site.json");
+rmdir("{$entry}/content");
+rmdir($entry);
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {

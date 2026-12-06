@@ -1,0 +1,19 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Serves a site that has installed this engine with Composer: vendor/bin/lw-site [port]
+ * Run from the site's directory. For previews only; use a real web server in production.
+ */
+
+declare(strict_types=1);
+
+$port = $argv[1] ?? '8000';
+$site = getcwd();
+if (! is_file($site . '/public/index.php')) {
+	fwrite(STDERR, "Run this in a site directory with a public/index.php.\n");
+	exit(2);
+}
+putenv('LW_SITE_URL=' . (getenv('LW_SITE_URL') ?: "http://localhost:{$port}/"));
+passthru('php -S ' . escapeshellarg("localhost:{$port}") . ' -t ' . escapeshellarg($site . '/public'), $code);
+exit($code);

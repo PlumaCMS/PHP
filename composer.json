@@ -1,9 +1,23 @@
 {
   "name": "lwcms/engine-php",
   "description": "PHP reference engine for LW CMS",
-  "type": "project",
+  "type": "library",
   "license": "proprietary",
-  "require": { "php": "^8.3", "ext-json": "*", "ext-fileinfo": "*", "ext-mbstring": "*" },
-  "autoload": { "psr-4": { "LWCMS\\Engine\\": "src/" } },
-  "scripts": { "test": "php tests/run.php" }
+  "require": {
+    "php": "^8.3",
+    "ext-json": "*",
+    "ext-fileinfo": "*",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "LWCMS\\Engine\\": "src/"
+    }
+  },
+  "bin": [
+    "bin/lw-site"
+  ],
+  "scripts": {
+    "test": "php tests/run.php"
+  }
 }
