@@ -55,8 +55,7 @@ final class Renderer
 			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
 			. ($docs ? $this->pager($page) : '<p class="back"><a href="' . H::url($this->site->href($collection['path'])) . '">'
 				. H::e($this->label('back', ['{collection}' => $collection['title']])) . '</a></p>');
-		$after = $docs ? '' : $this->widgets($collection['after'] ?? null);
-		$after = $after === '' ? '' : '<aside class="after"><div class="container"><div class="widgets">' . $after . '</div></div></aside>';
+		$after = $docs ? '' : $this->below($collection['after'] ?? null);
 		if (! $docs && $this->widgets($collection['articleSidebar'] ?? null) === '') {
 			return '<article class="article"><div class="container">' . $content . '</div></article>' . $after;
 		}
@@ -80,6 +79,14 @@ final class Renderer
 		return '<div class="container with-sidebar">' . $column . $content . '</div>';
 	}
 
+	/** An area of widgets below the content, or nothing. */
+	private function below(?string $area): string
+	{
+		$widgets = $this->widgets($area);
+
+		return $widgets === '' ? '' : '<aside class="after"><div class="container"><div class="widgets">' . $widgets . '</div></div></aside>';
+	}
+
 	/** The widgets of an area, leaving out any with nothing to show. */
 	private function widgets(?string $area): string
 	{
@@ -91,36 +98,42 @@ final class Renderer
 					static fn(Page $a) => [$a->path, $a->get('title', '')],
 					array_slice(array_values($this->site->articles($widget['collection'], $this->today)), 0, $widget['count'] ?? 5),
 				)),
-				'terms' => $this->linkList($this->usedTerms($widget['collection'], $widget['taxonomy'])),
+				'terms' => $this->linkList($this->usedTerms($widget['collection'], $widget['taxonomy'], $widget['showCounts'] ?? false)),
 				default => throw new \RuntimeException("Unsupported widget: {$widget['type']}"),
 			};
 			if ($content !== '') {
-				$html .= '<div class="widget ' . $widget['type'] . '">' . (isset($widget['title']) ? '<h2>' . H::e($widget['title']) . '</h2>' : '') . $content . '</div>';
+				$html .= '<div class="widget ' . ($widget['type'] === 'terms' ? 'term-list' : $widget['type']) . '"' . ($widget['type'] === 'terms' ? ' data-taxonomy="' . H::e($widget['taxonomy']) . '"' : '') . '>' . (isset($widget['title']) ? '<h2>' . H::e($widget['title']) . '</h2>' : '') . $content . '</div>';
 			}
 		}
 
 		return $html;
 	}
 
-	/** @return list<array{string, string}> URL and label of each term with public articles. */
-	private function usedTerms(string $collection, string $taxonomy): array
+	/** @return list<array{string, string, int|null}> URL, label and, if wanted, article count of each term with public articles. */
+	private function usedTerms(string $collection, string $taxonomy, bool $counts = false): array
 	{
 		$found = [];
 		foreach ($this->site->taxonomies()[$taxonomy]['terms'] ?? [] as $term => $label) {
 			if ($this->site->hasTermPage($collection, $taxonomy, (string) $term, $this->today)) {
-				$found[] = [$this->site->termUrl($collection, $taxonomy, (string) $term), $label];
+				$found[] = [
+					$this->site->termUrl($collection, $taxonomy, (string) $term),
+					$label,
+					$counts ? count($this->site->tagged($collection, $taxonomy, (string) $term, $this->today)) : null,
+				];
 			}
 		}
 
 		return $found;
 	}
 
-	/** @param array<array{string, string}> $links */
+	/** @param array<array{0: string, 1: string, 2?: int|null}> $links */
 	private function linkList(array $links): string
 	{
 		$html = '';
-		foreach ($links as [$url, $label]) {
-			$html .= '<li><a href="' . H::url($this->site->href($url)) . '">' . H::e($label) . '</a></li>';
+		foreach ($links as $link) {
+			[$url, $label, $count] = [$link[0], $link[1], $link[2] ?? null];
+			$html .= '<li><a href="' . H::url($this->site->href($url)) . '">' . H::e($label) . '</a>'
+				. ($count === null ? '' : '<span class="count">' . $count . '</span>') . '</li>';
 		}
 
 		return $html === '' ? '' : "<ul>{$html}</ul>";
@@ -196,7 +209,9 @@ final class Renderer
 		$main .= $this->pagination($page, $number, $pages);
 		$main .= '</section>';
 
-		return $this->document($page, $header . $this->beside($page->collection, $page, $main), number: $number, neighbors: $pages);
+		$collection = $this->site->collections()[$page->collection];
+
+		return $this->document($page, $header . $this->beside($page->collection, $page, $main) . ($docs ? '' : $this->below($collection['indexAfter'] ?? null)), number: $number, neighbors: $pages);
 	}
 
 	/** Every public article of a docs collection, grouped if the collection asks for it. */

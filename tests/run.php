@@ -205,9 +205,9 @@ $put('site.json', json_encode([
 	'taxonomies' => ['tag' => ['title' => 'Tags', 'terms' => ['git' => 'Git', 'unused' => 'Unused']]],
 	'widgets' => [
 		'footer' => [['type' => 'html', 'title' => 'About <x>', 'source' => 'content/w.html']],
-		'main' => [['type' => 'recent', 'collection' => 'blog', 'count' => 1], ['type' => 'terms', 'collection' => 'blog', 'taxonomy' => 'tag']],
+		'main' => [['type' => 'recent', 'collection' => 'blog', 'count' => 1], ['type' => 'terms', 'collection' => 'blog', 'taxonomy' => 'tag', 'showCounts' => true]],
 	],
-	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'taxonomies' => ['tag'], 'sidebar' => 'main', 'after' => 'main']],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'taxonomies' => ['tag'], 'sidebar' => 'main', 'after' => 'main', 'indexAfter' => 'main']],
 	'pages' => [
 		'/' => ['title' => 'Home', 'source' => 'content/s.html', 'hero' => 'content/h.html'],
 		'/p/' => ['title' => 'P <i>', 'source' => 'content/p.html', 'banner' => ['label' => 'Lab'], 'sidebar' => 'main'],
@@ -227,6 +227,9 @@ foreach (['/blog/', '/blog/tag/git/'] as $uri) {
 }
 $one = $get('/blog/one')['body'];
 $check('article has no sidebar, widgets after it', ! str_contains($one, 'sidebar widgets') && str_contains($one, '</article><aside class="after"><div class="container"><div class="widgets"><div class="widget recent">'));
+$check('widgets below the listing', substr_count($get('/blog/')['body'], '<aside class="after">') === 1 && str_contains($get('/blog/')['body'], '</div><aside class="after">'));
+$check('term counts', str_contains($get('/p/')['body'], 'Git</a><span class="count">1</span>'));
+$check('terms widget marked', str_contains($get('/p/')['body'], '<div class="widget term-list" data-taxonomy="tag">'));
 $check('back link', str_contains($one, '<p class="back"><a href="/sub/blog/">Back to Blog</a></p>'));
 $check('read more', str_contains($get('/blog/')['body'], '<p class="more"><a href="/sub/blog/two" aria-label="Read more: Two">Read more</a></p>'));
 foreach (['<section></section>' => true, " <!-- <p> --> <SECTION>x</SECTION>\n" => true, 'a<section></section>' => false, '<section></section><p></p>' => false, '<sections></sections>' => false, '' => false] as $html => $want) {
