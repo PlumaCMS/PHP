@@ -62,6 +62,7 @@ $check('title and JSON-LD escaped', ! str_contains($article['body'], '</script><
 $check('one h1', substr_count($article['body'], '<h1') === 1);
 
 $list = $get('/blog/');
+$check('listing heading', str_contains($list['body'], '<h1>Blog</h1>'));
 $check('newest first, paged', str_contains($list['body'], '>New</a>') && ! str_contains($list['body'], 'Old &lt;'));
 $second = $get('/blog/page/2/');
 $check('second page', $second['status'] === 200 && str_contains($second['body'], '<title>Blog — Page 2 — ') && str_contains($second['body'], '<link rel="canonical" href="https://example.com/sub/blog/page/2/">'));
@@ -264,7 +265,7 @@ $put('content/blog/index.json', json_encode(array_combine(
 $put('site.json', json_encode([
 	'specVersion' => '0.1', 'name' => 'L', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
 	'labels' => ['previous' => 'Anterior', 'next' => 'Siguiente', 'readMore' => 'Leer más', 'back' => 'Volver a {collection}'],
-	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'index' => 'content/blog/index.json']],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'banner' => ['title' => 'The <Blog>', 'subtitle' => 'Notes'], 'index' => 'content/blog/index.json']],
 	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/b.html']],
 ]));
 $text = static function (string $uri) use ($get): string {
@@ -277,6 +278,7 @@ $check('window in the middle', $text('/blog/page/5/') === 'Anterior 1 … 4 5 6 
 $check('window at the start', $text('/blog/') === '1 2 … 9 Siguiente');
 $check('window near the start', $text('/blog/page/3/') === 'Anterior 1 2 3 4 … 9 Siguiente');
 $check('window at the end', $text('/blog/page/9/') === 'Anterior 1 … 8 9');
+$check('listing banner', str_contains($get('/blog/')['body'], '<h1>The &lt;Blog&gt;</h1><p class="subtitle">Notes</p>') && str_contains($get('/blog/')['body'], '<title>Blog — L</title>'));
 $check('current marked', str_contains($get('/blog/page/5/')['body'], '<a aria-current="page" href="/blog/page/5/">5</a>'));
 $check('labels', str_contains($get('/blog/page/5/')['body'], 'rel="next" href="/blog/page/6/">Siguiente</a>') && str_contains($get('/blog/')['body'], 'aria-label="Leer más: Post 9">Leer más</a>') && str_contains($get('/blog/p1')['body'], '>Volver a Blog</a>'));
 $check('sitemap lists only the first page', ! str_contains($get('/sitemap.xml')['body'], '/page/'));

@@ -173,9 +173,11 @@ final class Renderer
 		if ($number < 1 || $number > $pages) {
 			return null;
 		}
+		$banner = $page->term === null ? $this->site->collections()[$page->collection]['banner'] ?? [] : [];
 		$header = $this->banner(
-			$page->get('title', ''),
-			'',
+			$banner['title'] ?? $page->get('title', ''),
+			isset($banner['label']) ? '<p class="meta">' . H::e($banner['label']) . '</p>' : '',
+			isset($banner['subtitle']) ? '<p class="subtitle">' . H::e($banner['subtitle']) . '</p>' : '',
 			$page->term === null ? '' : '<p class="meta">' . H::e($this->site->taxonomies()[$page->term[0]]['title']) . ' · <a href="'
 				. H::url($this->site->href($this->site->collections()[$page->collection]['path'])) . '">'
 				. H::e($this->site->collections()[$page->collection]['title']) . '</a></p>',
