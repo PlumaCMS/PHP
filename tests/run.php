@@ -238,6 +238,12 @@ $check('brand and extra', str_contains($r['body'], '<a class="site-brand" href="
 $check('script order', preg_match('#custom\.js" defer></script><script src="https://CDN\.example/a\.js" defer></script><script src="/sub/assets/page\.js" defer#', $r['body']) === 1);
 $check('listed script origin only', str_ends_with($r['headers']['Content-Security-Policy'], "; script-src 'self' https://cdn.example"));
 
+$put('content/end.html', '<button id="up">Up <lw-year></lw-year></button>');
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'navigation' => [['href' => '/#about', 'label' => 'About']], 'header' => ['id' => 'nav', 'class' => 'nav', 'menuClass' => 'nav-links', 'linkClass' => 'nav-link'], 'footerOptions' => ['class' => 'footer', 'extra' => 'content/end.html', 'scrollTop' => true], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']]]));
+$r = $get('/')['body'];
+$check('own header classes', str_contains($r, '<header class="site-header nav" id="nav">') && str_contains($r, '<ul class="nav-links"><li><a class="nav-link" href="/sub/#about">About</a>'));
+$check('own footer class and extra', str_contains($r, '<footer class="site-footer footer">') && preg_match('#</footer><button id="up">Up 20\d\d</button><a class="scroll-top" href="\#top"#', $r) === 1);
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());

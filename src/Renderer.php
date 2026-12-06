@@ -302,6 +302,7 @@ final class Renderer
 
 	private function rewrite(string $body): string
 	{
+		$body = str_replace('<lw-year></lw-year>', substr($this->today, 0, 4), $body);
 		$base = $this->site->basePath();
 
 		return $base === '' ? $body : preg_replace_callback(
@@ -371,15 +372,20 @@ final class Renderer
 		}
 		$navigation = $site->get('navigation', []);
 		$header = $site->get('header', []);
+		$end = $site->get('footerOptions', []);
 		$brand = isset($header['brand']) ? $this->rewrite($site->fragment($header['brand'])) : H::e($name);
 
 		return "<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '">'
 			. "<head>{$head}</head>\n<body class=\"site\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
-			. '<header class="site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . '"><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
-			. ($navigation ? '<nav class="site-nav" aria-label="Main">' . $this->links($navigation, $page) . '</nav>' : '')
+			. '<header class="' . H::e(trim('site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . ' ' . ($header['class'] ?? ''))) . '"'
+			. (isset($header['id']) ? ' id="' . H::e($header['id']) . '"' : '') . '><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
+			. ($navigation ? '<nav class="site-nav" aria-label="Main">' . $this->links($navigation, $page, $header['menuClass'] ?? '', $header['linkClass'] ?? '') . '</nav>' : '')
 			. (isset($header['extra']) ? '<div class="header-extra">' . $this->rewrite($site->fragment($header['extra'])) . '</div>' : '')
 			. "</div></header>\n<main class=\"site-main\" id=\"main\">{$main}</main>\n"
-			. '<footer class="site-footer"><div class="container">' . $footer . '</div></footer></body></html>' . "\n";
+			. '<footer class="' . H::e(trim('site-footer ' . ($end['class'] ?? ''))) . '"><div class="container">' . $footer . '</div></footer>'
+			. (isset($end['extra']) ? $this->rewrite($site->fragment($end['extra'])) : '')
+			. (($end['scrollTop'] ?? false) === true ? '<a class="scroll-top" href="#top" aria-label="Back to top"><span aria-hidden="true">&#8593;</span></a>' : '')
+			. '</body></html>' . "\n";
 	}
 
 	/** Lets a theme tell collections and layouts apart. */
@@ -395,13 +401,18 @@ final class Renderer
 		return '<meta ' . $kind . '="' . $key . '" content="' . H::e($value) . '">';
 	}
 
-	/** @param list<array{href: string, label?: string}> $links */
-	private function links(array $links, Page $current): string
+	private static function classes(string $own): string
 	{
-		$html = '<ul>';
+		return $own === '' ? '' : ' class="' . H::e($own) . '"';
+	}
+
+	/** @param list<array{href: string, label?: string}> $links */
+	private function links(array $links, Page $current, string $list = '', string $item = ''): string
+	{
+		$html = '<ul' . self::classes($list) . '>';
 		foreach ($links as $link) {
 			$active = Site::normalize($link['href']) === Site::normalize($current->path);
-			$html .= '<li><a href="' . H::url($this->site->href($link['href'])) . '"'
+			$html .= '<li><a' . self::classes($item) . ' href="' . H::url($this->site->href($link['href'])) . '"'
 				. ($active ? ' aria-current="page"' : '') . '>'
 				. H::e($link['label'] ?? $this->site->titleOf($link['href']) ?? $link['href']) . '</a></li>';
 		}
