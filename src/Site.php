@@ -111,6 +111,26 @@ final class Site
 		return array_filter($groups);
 	}
 
+	/** The URL of page N of a listing; page 1 is the listing itself. */
+	public static function pageUrl(string $path, int $number): string
+	{
+		return $number <= 1 ? $path : rtrim($path, '/') . '/page/' . $number . '/';
+	}
+
+	public function pageSize(string $collection): int
+	{
+		return $this->collections()[$collection]['pageSize'] ?? 10;
+	}
+
+	/** How many pages a listing or term page has (PAG-2). */
+	public function pageCount(Page $listing, string $today): int
+	{
+		$id = (string) $listing->collection;
+		$count = count($listing->term === null ? $this->articles($id, $today) : $this->tagged($id, $listing->term[0], $listing->term[1], $today));
+
+		return $this->isDocs($id) ? 1 : max(1, (int) ceil($count / $this->pageSize($id)));
+	}
+
 	/** Finds the public page, collection listing or article at a URL path. */
 	public function find(string $path, string $today): ?Page
 	{

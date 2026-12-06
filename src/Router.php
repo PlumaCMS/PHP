@@ -48,11 +48,43 @@ final class Router
 				}
 			}
 		}
+		$moved = $this->pageNumber($wanted, $query);
+		if ($moved !== null) {
+			return $moved;
+		}
 		if ($legacy && ($page = $this->site->find($path, $this->today)) !== null) {
 			return $this->site->href($page->path);
 		}
 
 		return null;
+	}
+
+	/**
+	 * PAG-3: page numbers have one form.
+	 *
+	 * @param array<mixed> $query
+	 */
+	private function pageNumber(string $wanted, array $query): string|false|null
+	{
+		$numbered = preg_match('~^(.*)/page/([0-9]+)$~', $wanted, $match) === 1;
+		if (! $numbered && ! isset($query['page'])) {
+			return null;
+		}
+		$listing = $this->site->find($numbered ? ($match[1] === '' ? '/' : $match[1]) : $wanted, $this->today);
+		if ($listing === null || $listing->collection === null) {
+			return null;
+		}
+		$count = $this->site->pageCount($listing, $this->today);
+		if ($numbered) {
+			$number = (int) $match[2];
+			$canonical = $number === 1 || $match[2] !== (string) $number;
+
+			return $canonical && $number >= 1 && $number <= $count ? $this->site->href(Site::pageUrl($listing->path, $number)) : null;
+		}
+		$value = $query['page'];
+		$number = is_string($value) && ctype_digit($value) ? (int) $value : 0;
+
+		return $number >= 1 && $number <= $count ? $this->site->href(Site::pageUrl($listing->path, $number)) : false;
 	}
 
 	/**

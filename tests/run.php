@@ -63,8 +63,15 @@ $check('one h1', substr_count($article['body'], '<h1') === 1);
 
 $list = $get('/blog/');
 $check('newest first, paged', str_contains($list['body'], '>New</a>') && ! str_contains($list['body'], 'Old &lt;'));
-$check('second page', $get('/blog/?page=2')['status'] === 200);
-foreach (['/blog/?page=3', '/blog/?page[]=1', '/blog/later', '/blog/draft', '/nope', '/blog/../site.json'] as $uri) {
+$second = $get('/blog/page/2/');
+$check('second page', $second['status'] === 200 && str_contains($second['body'], '<title>Blog — Page 2 — ') && str_contains($second['body'], '<link rel="canonical" href="https://example.com/sub/blog/page/2/">'));
+$check('prev and next', str_contains($second['body'], '<link rel="prev" href="https://example.com/sub/blog/">') && ! str_contains($second['body'], 'rel="next" href') && str_contains($list['body'], '<link rel="next" href="https://example.com/sub/blog/page/2/">'));
+$check('pagination markup', str_contains($second['body'], '<nav class="pagination" aria-label="Pagination"><ul><li><a rel="prev" href="/sub/blog/">Previous</a></li><li><a href="/sub/blog/">1</a></li><li><a aria-current="page" href="/sub/blog/page/2/">2</a></li></ul></nav>'));
+foreach (['/blog/?page=2' => '/sub/blog/page/2/', '/blog/?page=1' => '/sub/blog/', '/blog/page/1/' => '/sub/blog/', '/blog/page/02/' => '/sub/blog/page/2/'] as $uri => $to) {
+	$r = $get($uri);
+	$check("page redirect {$uri}", $r['status'] === 301 && $r['headers']['Location'] === $to);
+}
+foreach (['/blog/?page=3', '/blog/page/3/', '/blog/page/0/', '/blog/?page=0', '/blog/?page=x', '/?page=2', '/blog/one/page/2/', '/blog/page/2/?page=1', '/blog/?page[]=1', '/blog/later', '/blog/draft', '/nope', '/blog/../site.json'] as $uri) {
 	$check("404 {$uri}", $get($uri)['status'] === 404);
 }
 $leak = $get('/leak/');
@@ -74,7 +81,7 @@ $check('site time zone', $loaded->today(new DateTimeImmutable('2026-12-05 03:00 
 $term = $get('/sub/blog/tag/dev-ops/');
 $check('term page', $term['status'] === 200 && str_contains($term['body'], 'Old &lt;') && ! str_contains($term['body'], '>New</a>') && str_contains($term['body'], '<h1>Dev &lt;Ops&gt;</h1>'));
 $check('article links its terms', str_contains($get('/blog/old')['body'], 'href="/sub/blog/tag/dev-ops/"'));
-foreach (['/blog/tag/empty/', '/blog/tag/future/', '/blog/tag/nope/', '/blog/category/dev-ops/', '/blog/?tag=nope', '/blog/?tag[]=x', '/blog/tag/future', '/blog/tag/dev-ops/?page=2'] as $uri) {
+foreach (['/blog/tag/empty/', '/blog/tag/future/', '/blog/tag/nope/', '/blog/category/dev-ops/', '/blog/?tag=nope', '/blog/?tag[]=x', '/blog/tag/future', '/blog/tag/dev-ops/?page=2', '/blog/tag/dev-ops/page/2/'] as $uri) {
 	$check("404 {$uri}", $get($uri)['status'] === 404);
 }
 foreach (['/blog/?tag=dev-ops', '/blog/index.php?tag=Dev%20%3COps%3E', '/blog/tag/DEV-OPS/', '/blog/tag/dev%20%3Cops%3E'] as $uri) {
@@ -194,7 +201,7 @@ $put('site.json', json_encode([
 		'footer' => [['type' => 'html', 'title' => 'About <x>', 'source' => 'content/w.html']],
 		'main' => [['type' => 'recent', 'collection' => 'blog', 'count' => 1], ['type' => 'terms', 'collection' => 'blog', 'taxonomy' => 'tag']],
 	],
-	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'taxonomies' => ['tag'], 'sidebar' => 'main']],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'taxonomies' => ['tag'], 'sidebar' => 'main', 'after' => 'main']],
 	'pages' => [
 		'/' => ['title' => 'Home', 'source' => 'content/s.html', 'hero' => 'content/h.html'],
 		'/p/' => ['title' => 'P <i>', 'source' => 'content/p.html', 'banner' => ['label' => 'Lab'], 'sidebar' => 'main'],
@@ -209,9 +216,13 @@ $check('loose body is wrapped', str_contains($p, '<section class="section"><div 
 $check('recent widget', str_contains($p, '<ul><li><a href="/sub/blog/two">Two</a></li></ul>'));
 $check('terms widget', str_contains($p, 'href="/sub/blog/tag/git/">Git</a>') && ! str_contains($p, 'Unused'));
 $check('footer widget everywhere', str_contains($home, '<h2>About &lt;x&gt;</h2><p><a href="/sub/blog/">w</a>') && str_contains($get('/nope')['body'], 'class="widget"'));
-foreach (['/blog/', '/blog/one', '/blog/tag/git/'] as $uri) {
+foreach (['/blog/', '/blog/tag/git/'] as $uri) {
 	$check("sidebar on {$uri}", str_contains($get($uri)['body'], '<aside class="sidebar widgets">'));
 }
+$one = $get('/blog/one')['body'];
+$check('article has no sidebar, widgets after it', ! str_contains($one, 'sidebar widgets') && str_contains($one, '</article><aside class="after"><div class="container"><div class="widgets"><div class="widget">'));
+$check('back link', str_contains($one, '<p class="back"><a href="/sub/blog/">Back to Blog</a></p>'));
+$check('read more', str_contains($get('/blog/')['body'], '<p class="more"><a href="/sub/blog/two" aria-label="Read more: Two">Read more</a></p>'));
 foreach (['<section></section>' => true, " <!-- <p> --> <SECTION>x</SECTION>\n" => true, 'a<section></section>' => false, '<section></section><p></p>' => false, '<sections></sections>' => false, '' => false] as $html => $want) {
 	$check("sectioned {$html}", LWCMS\Engine\Renderer::sectioned((string) $html) === $want);
 }
@@ -244,6 +255,31 @@ $r = $get('/')['body'];
 $check('menu button', str_contains($r, '<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" hidden>') && str_contains($r, '<nav class="site-nav" id="site-nav"'));
 $check('own header classes', str_contains($r, '<header class="site-header nav" id="nav">') && str_contains($r, '<ul class="nav-links"><li><a class="nav-link" href="/sub/#about">About</a>'));
 $check('own footer class and extra', str_contains($r, '<footer class="site-footer footer">') && preg_match('#</footer><button id="up">Up 20\d\d</button><a class="scroll-top" href="\#top"#', $r) === 1);
+
+// Many pages: first, last, current and neighbors, with gaps.
+$put('content/blog/index.json', json_encode(array_combine(
+	array_map(static fn($n) => "p{$n}", range(1, 9)),
+	array_map(static fn($n) => ['title' => "Post {$n}", 'source' => 'b.html', 'published' => sprintf('2026-01-%02d', $n)], range(1, 9)),
+)));
+$put('site.json', json_encode([
+	'specVersion' => '0.1', 'name' => 'L', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'labels' => ['previous' => 'Anterior', 'next' => 'Siguiente', 'readMore' => 'Leer más', 'back' => 'Volver a {collection}'],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'index' => 'content/blog/index.json']],
+	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/b.html']],
+]));
+$text = static function (string $uri) use ($get): string {
+	preg_match('#<nav class="pagination".*?</nav>#', $get($uri)['body'], $nav);
+	preg_match_all('#<li>(.*?)</li>#', $nav[0] ?? '', $items);
+
+	return implode(' ', array_map(static fn(string $i) => html_entity_decode(strip_tags($i)), $items[1]));
+};
+$check('window in the middle', $text('/blog/page/5/') === 'Anterior 1 … 4 5 6 … 9 Siguiente');
+$check('window at the start', $text('/blog/') === '1 2 … 9 Siguiente');
+$check('window near the start', $text('/blog/page/3/') === 'Anterior 1 2 3 4 … 9 Siguiente');
+$check('window at the end', $text('/blog/page/9/') === 'Anterior 1 … 8 9');
+$check('current marked', str_contains($get('/blog/page/5/')['body'], '<a aria-current="page" href="/blog/page/5/">5</a>'));
+$check('labels', str_contains($get('/blog/page/5/')['body'], 'rel="next" href="/blog/page/6/">Siguiente</a>') && str_contains($get('/blog/')['body'], 'aria-label="Leer más: Post 9">Leer más</a>') && str_contains($get('/blog/p1')['body'], '>Volver a Blog</a>'));
+$check('sitemap lists only the first page', ! str_contains($get('/sitemap.xml')['body'], '/page/'));
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {

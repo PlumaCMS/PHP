@@ -89,10 +89,16 @@ final class Engine
 			if ($path === '/robots.txt') {
 				return self::finish($method, self::response(200, (new Discovery($site, $today))->robots(), ['Content-Type' => 'text/plain; charset=utf-8']));
 			}
-			$number = $params['page'] ?? '1';
-
-			$page = $target === false ? null : $site->find($path, $today);
-			$html = $page !== null && is_string($number) && ctype_digit($number) ? $renderer->page($page, (int) $number) : null;
+			$number = 1;
+			$page = $target === false || isset($params['page']) ? null : $site->find($path, $today);
+			if ($page === null && $target !== false && ! isset($params['page']) && preg_match('~^(.*)/page/([0-9]+)/?$~', $path, $match) === 1) {
+				// PAG-1: a numbered page of a listing.
+				$listing = $site->find($match[1] === '' ? '/' : $match[1], $today);
+				if ($listing !== null && $listing->collection !== null) {
+					[$page, $number] = [$listing, (int) $match[2]];
+				}
+			}
+			$html = $page !== null && $number >= 1 ? $renderer->page($page, $number) : null;
 			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response(200, $html);
 			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []), $site->get('scripts', []));
 		} catch (Throwable $error) {

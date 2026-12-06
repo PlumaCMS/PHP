@@ -47,23 +47,27 @@ final class Renderer
 	private function article(Page $page): string
 	{
 		$docs = $this->site->isDocs($page->parent);
+		$collection = $this->site->collections()[$page->parent];
 		$content = '<header class="article-header"><h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
 			. ($docs ? '' : $this->byline($page))
 			. ($docs && $page->get('modified') ? '<p class="meta">Updated ' . $this->time($page->get('modified')) . '</p>' : '')
 			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
-			. ($docs ? $this->pager($page) : '');
-		if (! $docs && $this->sidebarOf($page->parent) === '') {
-			return '<article class="article"><div class="container">' . $content . '</div></article>';
+			. ($docs ? $this->pager($page) : '<p class="back"><a href="' . H::url($this->site->href($collection['path'])) . '">'
+				. H::e($this->label('back', ['{collection}' => $collection['title']])) . '</a></p>');
+		$after = $docs ? '' : $this->widgets($collection['after'] ?? null);
+		$after = $after === '' ? '' : '<aside class="after"><div class="container"><div class="widgets">' . $after . '</div></div></aside>';
+		if (! $docs && $this->widgets($collection['articleSidebar'] ?? null) === '') {
+			return '<article class="article"><div class="container">' . $content . '</div></article>' . $after;
 		}
 
-		return $this->beside($page->parent, $page, '<article class="article">' . $content . '</article>');
+		return $this->beside($page->parent, $page, '<article class="article">' . $content . '</article>', $docs ? 'sidebar' : 'articleSidebar') . $after;
 	}
 
 	/** Puts a collection's content next to its docs navigation, its widgets, or both. */
-	private function beside(string $collection, Page $page, string $content): string
+	private function beside(string $collection, Page $page, string $content, string $area = 'sidebar'): string
 	{
-		$widgets = $this->sidebarOf($collection);
+		$widgets = $this->widgets($this->site->collections()[$collection][$area] ?? null);
 		if (! $this->site->isDocs($collection)) {
 			return $widgets === '' ? '<div class="container">' . $content . '</div>'
 				: '<div class="container with-sidebar trailing">' . $content . '<aside class="sidebar widgets">' . $widgets . '</aside></div>';
@@ -74,11 +78,6 @@ final class Renderer
 		}
 
 		return '<div class="container with-sidebar">' . $column . $content . '</div>';
-	}
-
-	private function sidebarOf(string $collection): string
-	{
-		return $this->widgets($this->site->collections()[$collection]['sidebar'] ?? null);
 	}
 
 	/** The widgets of an area, leaving out any with nothing to show. */
@@ -169,8 +168,8 @@ final class Renderer
 			? $this->site->articles($page->collection, $this->today)
 			: $this->site->tagged($page->collection, $page->term[0], $page->term[1], $this->today));
 		$docs = $this->site->isDocs($page->collection);
-		$size = $docs ? max(1, count($articles)) : ($this->site->collections()[$page->collection]['pageSize'] ?? 10);
-		$pages = max(1, (int) ceil(count($articles) / $size));
+		$size = $docs ? max(1, count($articles)) : $this->site->pageSize($page->collection);
+		$pages = $this->site->pageCount($page, $this->today);
 		if ($number < 1 || $number > $pages) {
 			return null;
 		}
@@ -186,22 +185,16 @@ final class Renderer
 		foreach (array_slice($articles, ($number - 1) * $size, $size) as $article) {
 			$main .= '<article class="collection-item"><h2><a href="' . H::url($this->site->href($article->path)) . '">'
 				. H::e($article->get('title', '')) . '</a></h2>' . ($docs ? '' : $this->byline($article))
-				. ($article->get('summary') ? '<p>' . H::e($article->get('summary')) . '</p>' : '') . '</article>';
+				. ($article->get('summary') ? '<p>' . H::e($article->get('summary')) . '</p>' : '')
+				. ($docs ? '' : '<p class="more"><a href="' . H::url($this->site->href($article->path)) . '" aria-label="'
+					. H::e($this->label('readMore') . ': ' . $article->get('title', '')) . '">' . H::e($this->label('readMore')) . '</a></p>') . '</article>';
 		}
 		$main .= $articles === [] ? '<p class="meta">No articles yet.</p>' : '';
 		$main .= '</div>';
-		if ($pages > 1) {
-			$main .= '<nav class="pagination" aria-label="Pagination"><ul>';
-			for ($n = 1; $n <= $pages; $n++) {
-				$main .= '<li><a href="' . H::url($this->site->href($this->numbered($page->path, $n))) . '"'
-					. ($n === $number ? ' aria-current="page"' : '') . '>' . $n . '</a></li>';
-			}
-			$main .= '</ul></nav>';
-		}
-
+		$main .= $this->pagination($page, $number, $pages);
 		$main .= '</section>';
 
-		return $this->document($page, $header . $this->beside($page->collection, $page, $main), number: $number);
+		return $this->document($page, $header . $this->beside($page->collection, $page, $main), number: $number, neighbors: $pages);
 	}
 
 	/** Every public article of a docs collection, grouped if the collection asks for it. */
@@ -229,7 +222,8 @@ final class Renderer
 		$articles = array_values($this->site->articles($page->parent, $this->today));
 		$at = array_search($page->path, array_column($articles, 'path'), true);
 		$html = '';
-		foreach (['prev' => ['Previous', -1], 'next' => ['Next', 1]] as $rel => [$word, $step]) {
+		foreach (['prev' => ['previous', -1], 'next' => ['next', 1]] as $rel => [$key, $step]) {
+			$word = $this->label($key);
 			if ($at !== false && ($other = $articles[$at + $step] ?? null) !== null) {
 				$html .= '<a rel="' . $rel . '" href="' . H::url($this->site->href($other->path)) . '">' . $word . ': ' . H::e($other->get('title', '')) . '</a>';
 			}
@@ -278,7 +272,42 @@ final class Renderer
 
 	private function numbered(string $path, int $number): string
 	{
-		return $number === 1 ? $path : $path . '?page=' . $number;
+		return Site::pageUrl($path, $number);
+	}
+
+	/** PAG-6 and PAG-7. */
+	private function pagination(Page $page, int $number, int $count): string
+	{
+		if ($count < 2) {
+			return '';
+		}
+		$link = fn(int $n, string $text, string $attributes = ''): string => '<li><a' . $attributes . ' href="'
+			. H::url($this->site->href($this->numbered($page->path, $n))) . '">' . $text . '</a></li>';
+		$html = $number > 1 ? $link($number - 1, H::e($this->label('previous')), ' rel="prev"') : '';
+		$last = 0;
+		for ($n = 1; $n <= $count; $n++) {
+			if ($n !== 1 && $n !== $count && abs($n - $number) > 1) {
+				continue;
+			}
+			if ($n - $last === 2) {
+				$html .= $link($last + 1, (string) ($last + 1));
+			} elseif ($n - $last > 2) {
+				$html .= '<li><span class="gap" aria-hidden="true">&hellip;</span></li>';
+			}
+			$html .= $link($n, (string) $n, $n === $number ? ' aria-current="page"' : '');
+			$last = $n;
+		}
+		$html .= $number < $count ? $link($number + 1, H::e($this->label('next')), ' rel="next"') : '';
+
+		return '<nav class="pagination" aria-label="Pagination"><ul>' . $html . '</ul></nav>';
+	}
+
+	/** @param array<string, string> $values */
+	private function label(string $key, array $values = []): string
+	{
+		$defaults = ['readMore' => 'Read more', 'back' => 'Back to {collection}', 'previous' => 'Previous', 'next' => 'Next', 'menu' => 'Menu'];
+
+		return strtr($this->site->get('labels', [])[$key] ?? $defaults[$key], $values);
 	}
 
 	private function byline(Page $page): string
@@ -312,12 +341,13 @@ final class Renderer
 		);
 	}
 
-	private function document(Page $page, string $main, bool $canonical = true, int $number = 1): string
+	private function document(Page $page, string $main, bool $canonical = true, int $number = 1, int $neighbors = 1): string
 	{
 		$site = $this->site;
 		$name = $site->get('name', '');
 		$section = $page->term === null ? '' : ' — ' . $site->collections()[$page->collection]['title'];
-		$title = $page->path === '/' ? $name : $page->get('title', '') . $section . ' — ' . $name;
+		$paged = $number > 1 ? ' — Page ' . $number : '';
+		$title = $page->path === '/' ? $name : $page->get('title', '') . $section . $paged . ' — ' . $name;
 		$description = $page->get('description') ?? $page->get('summary') ?? $site->get('description', '');
 		$url = $page->get('canonical') ?? $site->absolute($this->numbered($page->path, $number));
 		$image = $page->get('image') ?? $site->get('image');
@@ -335,6 +365,11 @@ final class Renderer
 		if ($image) {
 			$head .= $this->meta('property', 'og:image', $site->absolute($image['src']))
 				. $this->meta('property', 'og:image:alt', $image['alt'] ?? '');
+		}
+		foreach (['prev' => $number - 1, 'next' => $number + 1] as $rel => $other) {
+			if ($other >= 1 && $other <= $neighbors) {
+				$head .= '<link rel="' . $rel . '" href="' . H::url($site->absolute($this->numbered($page->path, $other))) . '">';
+			}
 		}
 		if ($color = $site->get('themeColor')) {
 			$head .= $this->meta('name', 'theme-color', $color);
@@ -379,7 +414,7 @@ final class Renderer
 			. "<head>{$head}</head>\n<body class=\"site\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
 			. '<header class="' . H::e(trim('site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . ' ' . ($header['class'] ?? ''))) . '"'
 			. (isset($header['id']) ? ' id="' . H::e($header['id']) . '"' : '') . '><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
-			. ($navigation ? '<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">&#9776;</span> Menu</button><nav class="site-nav" id="site-nav" aria-label="Main">' . $this->links($navigation, $page, $header['menuClass'] ?? '', $header['linkClass'] ?? '') . '</nav>' : '')
+			. ($navigation ? '<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">&#9776;</span> ' . H::e($this->label('menu')) . '</button><nav class="site-nav" id="site-nav" aria-label="Main">' . $this->links($navigation, $page, $header['menuClass'] ?? '', $header['linkClass'] ?? '') . '</nav>' : '')
 			. (isset($header['extra']) ? '<div class="header-extra">' . $this->rewrite($site->fragment($header['extra'])) . '</div>' : '')
 			. "</div></header>\n<main class=\"site-main\" id=\"main\">{$main}</main>\n"
 			. '<footer class="' . H::e(trim('site-footer ' . ($end['class'] ?? ''))) . '"><div class="container">' . $footer . '</div></footer>'
