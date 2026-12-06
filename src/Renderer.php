@@ -379,7 +379,7 @@ final class Renderer
 			. "<head>{$head}</head>\n<body class=\"site\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
 			. '<header class="' . H::e(trim('site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . ' ' . ($header['class'] ?? ''))) . '"'
 			. (isset($header['id']) ? ' id="' . H::e($header['id']) . '"' : '') . '><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
-			. ($navigation ? '<nav class="site-nav" aria-label="Main">' . $this->links($navigation, $page, $header['menuClass'] ?? '', $header['linkClass'] ?? '') . '</nav>' : '')
+			. ($navigation ? '<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">&#9776;</span> Menu</button><nav class="site-nav" id="site-nav" aria-label="Main">' . $this->links($navigation, $page, $header['menuClass'] ?? '', $header['linkClass'] ?? '') . '</nav>' : '')
 			. (isset($header['extra']) ? '<div class="header-extra">' . $this->rewrite($site->fragment($header['extra'])) . '</div>' : '')
 			. "</div></header>\n<main class=\"site-main\" id=\"main\">{$main}</main>\n"
 			. '<footer class="' . H::e(trim('site-footer ' . ($end['class'] ?? ''))) . '"><div class="container">' . $footer . '</div></footer>'

@@ -241,6 +241,7 @@ $check('listed script origin only', str_ends_with($r['headers']['Content-Securit
 $put('content/end.html', '<button id="up">Up <lw-year></lw-year></button>');
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'navigation' => [['href' => '/#about', 'label' => 'About']], 'header' => ['id' => 'nav', 'class' => 'nav', 'menuClass' => 'nav-links', 'linkClass' => 'nav-link'], 'footerOptions' => ['class' => 'footer', 'extra' => 'content/end.html', 'scrollTop' => true], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']]]));
 $r = $get('/')['body'];
+$check('menu button', str_contains($r, '<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" hidden>') && str_contains($r, '<nav class="site-nav" id="site-nav"'));
 $check('own header classes', str_contains($r, '<header class="site-header nav" id="nav">') && str_contains($r, '<ul class="nav-links"><li><a class="nav-link" href="/sub/#about">About</a>'));
 $check('own footer class and extra', str_contains($r, '<footer class="site-footer footer">') && preg_match('#</footer><button id="up">Up 20\d\d</button><a class="scroll-top" href="\#top"#', $r) === 1);
 
