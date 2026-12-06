@@ -181,7 +181,12 @@ $check('sidebar order', $order($page) === ['Intro', 'More &lt;x&gt;', 'Extra', '
 $check('current page', str_contains($page, 'href="/docs/setup" aria-current="page"'));
 $check('pager', str_contains($page, 'rel="prev" href="/docs/extra"') && str_contains($page, 'rel="next" href="/docs/zeta"'));
 $check('no byline', ! str_contains($page, '<time'));
-$check('marks', str_contains($page, '<body class="site" data-collection="docs" data-layout="docs">'));
+foreach (['/docs/' => 'site collection-index docs', '/docs/section/basics/' => 'site collection-index term-index docs', '/blog/two' => null, '/nope' => 'site not-found'] as $uri => $want) {
+	if ($want !== null) {
+		$check("body classes {$uri}", str_contains($get($uri)['body'], '<body class="' . $want . '"'));
+	}
+}
+$check('marks', str_contains($page, '<body class="site single-post docs" data-collection="docs" data-layout="docs">'));
 $check('first has no previous', ! str_contains($get('/docs/intro')['body'], 'rel="prev"'));
 $list = $get('/docs/')['body'];
 $check('listing order', strpos($list, '<h2><a href="/docs/intro"') < strpos($list, '<h2><a href="/docs/extra"') && str_contains($list, 'class="sidebar"'));
@@ -216,12 +221,12 @@ $check('banner', str_contains($p, '<header class="banner"><div class="container"
 $check('loose body is wrapped', str_contains($p, '<section class="section"><div class="container"><p>loose'));
 $check('recent widget', str_contains($p, '<ul><li><a href="/sub/blog/two">Two</a></li></ul>'));
 $check('terms widget', str_contains($p, 'href="/sub/blog/tag/git/">Git</a>') && ! str_contains($p, 'Unused'));
-$check('footer widget everywhere', str_contains($home, '<h2>About &lt;x&gt;</h2><p><a href="/sub/blog/">w</a>') && str_contains($get('/nope')['body'], 'class="widget"'));
+$check('footer widget everywhere', str_contains($home, '<h2>About &lt;x&gt;</h2><p><a href="/sub/blog/">w</a>') && str_contains($get('/nope')['body'], 'class="widget html"'));
 foreach (['/blog/', '/blog/tag/git/'] as $uri) {
 	$check("sidebar on {$uri}", str_contains($get($uri)['body'], '<aside class="sidebar widgets">'));
 }
 $one = $get('/blog/one')['body'];
-$check('article has no sidebar, widgets after it', ! str_contains($one, 'sidebar widgets') && str_contains($one, '</article><aside class="after"><div class="container"><div class="widgets"><div class="widget">'));
+$check('article has no sidebar, widgets after it', ! str_contains($one, 'sidebar widgets') && str_contains($one, '</article><aside class="after"><div class="container"><div class="widgets"><div class="widget recent">'));
 $check('back link', str_contains($one, '<p class="back"><a href="/sub/blog/">Back to Blog</a></p>'));
 $check('read more', str_contains($get('/blog/')['body'], '<p class="more"><a href="/sub/blog/two" aria-label="Read more: Two">Read more</a></p>'));
 foreach (['<section></section>' => true, " <!-- <p> --> <SECTION>x</SECTION>\n" => true, 'a<section></section>' => false, '<section></section><p></p>' => false, '<sections></sections>' => false, '' => false] as $html => $want) {

@@ -95,7 +95,7 @@ final class Renderer
 				default => throw new \RuntimeException("Unsupported widget: {$widget['type']}"),
 			};
 			if ($content !== '') {
-				$html .= '<div class="widget">' . (isset($widget['title']) ? '<h2>' . H::e($widget['title']) . '</h2>' : '') . $content . '</div>';
+				$html .= '<div class="widget ' . $widget['type'] . '">' . (isset($widget['title']) ? '<h2>' . H::e($widget['title']) . '</h2>' : '') . $content . '</div>';
 			}
 		}
 
@@ -249,7 +249,7 @@ final class Renderer
 				$url = $this->site->termUrl($page->parent, $taxonomy, $term);
 				$links[] = '<a href="' . H::url($this->site->href($url)) . '">' . H::e($label) . '</a>';
 			}
-			$html .= '<p>' . H::e($this->site->taxonomies()[$taxonomy]['title']) . ': ' . implode(', ', $links) . '</p>';
+			$html .= '<p data-taxonomy="' . H::e($taxonomy) . '">' . H::e($this->site->taxonomies()[$taxonomy]['title']) . ': ' . implode(', ', $links) . '</p>';
 		}
 
 		return $html === '' ? '' : '<footer class="terms">' . $html . '</footer>';
@@ -413,7 +413,7 @@ final class Renderer
 		$brand = isset($header['brand']) ? $this->rewrite($site->fragment($header['brand'])) : H::e($name);
 
 		return "<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '">'
-			. "<head>{$head}</head>\n<body class=\"site\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
+			. "<head>{$head}</head>\n<body class=\"" . $this->bodyClasses($page) . "\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
 			. '<header class="' . H::e(trim('site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . ' ' . ($header['class'] ?? ''))) . '"'
 			. (isset($header['id']) ? ' id="' . H::e($header['id']) . '"' : '') . '><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
 			. ($navigation ? '<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">&#9776;</span> ' . H::e($this->label('menu')) . '</button><nav class="site-nav" id="site-nav" aria-label="Main">' . $this->links($navigation, $page, $header['menuClass'] ?? '', $header['linkClass'] ?? '') . '</nav>' : '')
@@ -426,6 +426,27 @@ final class Renderer
 	}
 
 	/** Lets a theme tell collections and layouts apart. */
+	/** The content type of the page, for themes (CLASS-SPEC.md). */
+	private function bodyClasses(Page $page): string
+	{
+		if ($page->path === '/404') {
+			return 'site not-found';
+		}
+		$classes = ['site'];
+		if ($page->parent !== null) {
+			$classes[] = 'single-post';
+		} elseif ($page->collection !== null) {
+			array_push($classes, 'collection-index', ...($page->term === null ? [] : ['term-index']));
+		} else {
+			array_push($classes, 'page', ...($page->path === '/' ? ['home'] : []));
+		}
+		if (($id = $page->collection ?? $page->parent) !== null) {
+			$classes[] = $this->site->isDocs($id) ? 'docs' : 'blog';
+		}
+
+		return implode(' ', $classes);
+	}
+
 	private function marks(Page $page): string
 	{
 		$id = $page->collection ?? $page->parent;
