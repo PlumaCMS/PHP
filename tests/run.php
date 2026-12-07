@@ -307,6 +307,17 @@ unlink("{$entry}/site.json");
 rmdir("{$entry}/content");
 rmdir($entry);
 
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'S', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'colorScheme' => ['toggle' => true, 'default' => 'dark'], 'labels' => ['colorScheme' => 'Theme'],
+	'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html']]]));
+$put('content/h.html', '<p>hi</p>');
+$body = $get('/')['body'];
+$check('color toggle', str_contains($body, '<button class="color-toggle" type="button" aria-label="Theme" hidden>') && str_contains($body, '<html lang="en" data-theme="dark">'));
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'S', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'colorScheme' => ['default' => 'system'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html']]]));
+$body = $get('/')['body'];
+$check('no toggle, system scheme', ! str_contains($body, 'color-toggle') && ! str_contains($body, 'data-theme'));
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());

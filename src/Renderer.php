@@ -333,7 +333,7 @@ final class Renderer
 	/** @param array<string, string> $values */
 	private function label(string $key, array $values = []): string
 	{
-		$defaults = ['readMore' => 'Read more', 'back' => 'Back to {collection}', 'previous' => 'Previous', 'next' => 'Next', 'menu' => 'Menu'];
+		$defaults = ['readMore' => 'Read more', 'back' => 'Back to {collection}', 'previous' => 'Previous', 'next' => 'Next', 'menu' => 'Menu', 'colorScheme' => 'Switch color scheme'];
 
 		return strtr($this->site->get('labels', [])[$key] ?? $defaults[$key], $values);
 	}
@@ -438,12 +438,16 @@ final class Renderer
 		$end = $site->get('footerOptions', []);
 		$brand = isset($header['brand']) ? $this->rewrite($site->fragment($header['brand'])) : H::e($name);
 
-		return "<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '">'
+		$scheme = $site->get('colorScheme', []);
+		$initial = in_array($scheme['default'] ?? 'system', ['light', 'dark'], true) ? ' data-theme="' . $scheme['default'] . '"' : '';
+
+		return "<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '"' . $initial . '>'
 			. "<head>{$head}</head>\n<body class=\"" . $this->bodyClasses($page) . "\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
 			. '<header class="' . H::e(trim('site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . ' ' . ($header['class'] ?? ''))) . '"'
 			. (isset($header['id']) ? ' id="' . H::e($header['id']) . '"' : '') . '><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
 			. ($navigation ? '<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">&#9776;</span> ' . H::e($this->label('menu')) . '</button><nav class="site-nav" id="site-nav" aria-label="Main">' . $this->links($navigation, $page, $header['menuClass'] ?? '', $header['linkClass'] ?? '') . '</nav>' : '')
 			. (isset($header['extra']) ? '<div class="header-extra">' . $this->rewrite($site->fragment($header['extra'])) . '</div>' : '')
+			. (($scheme['toggle'] ?? false) === true ? '<button class="color-toggle" type="button" aria-label="' . H::e($this->label('colorScheme')) . '" hidden><span aria-hidden="true">&#9680;</span></button>' : '')
 			. "</div></header>\n<main class=\"site-main\" id=\"main\">{$main}</main>\n"
 			. '<footer class="' . H::e(trim('site-footer ' . ($end['class'] ?? ''))) . '"><div class="container">' . $footer . '</div></footer>'
 			. (isset($end['extra']) ? $this->rewrite($site->fragment($end['extra'])) : '')
