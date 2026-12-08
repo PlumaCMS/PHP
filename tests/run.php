@@ -175,7 +175,7 @@ $put('content/docs/index.json', json_encode([
 $put('content/docs/b.html', '<h2>B</h2>');
 $order = static function (string $html): array {
 	preg_match('#<nav class="sidebar".*?</nav>#s', $html, $nav);
-	preg_match_all('#>([^<>]+)</(?:a|p)>#', preg_replace('#<p class="filter-none".*?</p>#', '', $nav[0] ?? ''), $found);
+	preg_match_all('#>([^<>]+)</(?:a|p)>#', preg_replace('#<p class="filter-none".*?</p>|<a class="collection-home".*?</a>#', '', $nav[0] ?? ''), $found);
 
 	return $found[1];
 };
@@ -183,6 +183,7 @@ $page = $get('/docs/setup')['body'];
 // Ungrouped first, then groups by their first article: More (20) before Basics (30).
 $check('sidebar order', $order($page) === ['Intro', 'More &lt;x&gt;', 'Extra', 'Basics', 'Setup', 'Zeta']);
 $check('current page', str_contains($page, 'href="/docs/setup" aria-current="page"'));
+$check('home marked on the listing', str_contains($get('/docs/')['body'], 'class="collection-home" href="/docs/" aria-current="page"'));
 $check('pager', str_contains($page, 'rel="prev" href="/docs/extra"') && str_contains($page, 'rel="next" href="/docs/zeta"'));
 $check('no byline', ! str_contains($page, '<time'));
 foreach (['/docs/' => 'site collection-index docs', '/docs/section/basics/' => 'site collection-index term-index docs', '/blog/two' => null, '/nope' => 'site not-found'] as $uri => $want) {
@@ -338,6 +339,7 @@ $check('a block per topic', substr_count($body, '<section class="topic">') === 2
 $check('limited, with a link to the rest', ! str_contains($body, '>Three<') && substr_count($body, 'class="more"') === 1 && str_contains($body, '>View all 3 articles</a>'));
 $check('navigation has a hidden filter', str_contains($get('/kb/one')['body'], 'class="filter" placeholder="Filter articles" aria-label="Filter articles" autocomplete="off" hidden>') && str_contains($get('/kb/one')['body'], 'src="/lw/filter.js"'));
 $check('filter script served, only where needed', $get('/lw/filter.js')['status'] === 200 && ! str_contains($get('/')['body'], 'filter.js'));
+$check('navigation leads home', str_contains($get('/kb/one')['body'], 'hidden><a class="collection-home" href="/kb/">KB</a>'));
 $check('articles keep the navigation', str_contains($get('/kb/one')['body'], 'class="sidebar"'));
 
 $check('header scrolls by default', str_contains($get('/')['body'], '<header class="site-header">'));

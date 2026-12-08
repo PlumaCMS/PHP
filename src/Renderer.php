@@ -274,7 +274,9 @@ final class Renderer
 		$this->filter = true;
 		$words = H::e($this->label('filter'));
 		$html = '<nav class="sidebar" aria-label="' . H::e($settings['title']) . '">'
-			. '<input type="search" class="filter" placeholder="' . $words . '" aria-label="' . $words . '" autocomplete="off" hidden>';
+			. '<input type="search" class="filter" placeholder="' . $words . '" aria-label="' . $words . '" autocomplete="off" hidden>'
+			. '<a class="collection-home" href="' . H::url($this->site->href($settings['path'])) . '"'
+			. ($settings['path'] === $current->path ? ' aria-current="page"' : '') . '>' . H::e($settings['title']) . '</a>';
 		foreach ($this->site->grouped($collection, $this->site->articles($collection, $this->today)) as $term => $articles) {
 			if ((string) $term !== '') {
 				$html .= '<p>' . H::e($this->site->label($settings['groupBy'], (string) $term) ?? (string) $term) . '</p>';
