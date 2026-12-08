@@ -474,7 +474,11 @@ final class Renderer
 			$classes[] = $this->site->isDocs($id) ? 'docs' : 'blog';
 		}
 
-		return implode(' ', $classes);
+		if (is_string($own = $page->get('bodyClass')) && $page->parent === null && $page->collection === null) {
+			array_push($classes, ...explode(' ', $own));
+		}
+
+		return implode(' ', array_map(H::e(...), $classes));
 	}
 
 	private function marks(Page $page): string

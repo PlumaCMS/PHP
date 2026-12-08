@@ -316,6 +316,12 @@ $check('color toggle', str_contains($body, '<button class="color-toggle" type="b
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'S', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
 	'colorScheme' => ['default' => 'system'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html']]]));
 $body = $get('/')['body'];
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'S', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html', 'bodyClass' => 'full-hero wide']]]));
+$check('page body class', str_contains($get('/')['body'], '<body class="site page home full-hero wide"'));
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'S', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'colorScheme' => ['default' => 'system'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html']]]));
+$body = $get('/')['body'];
 $check('no toggle, system scheme', ! str_contains($body, 'color-toggle') && ! str_contains($body, 'data-theme'));
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
