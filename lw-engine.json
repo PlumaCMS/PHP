@@ -1,6 +1,7 @@
 {
   "lang": "php",
   "specVersion": "0.1",
+  "components": ["form"],
   "commands": {
     "serve": ["{engine}/bin/serve"],
     "link": ["php", "{engine}/bin/link"],

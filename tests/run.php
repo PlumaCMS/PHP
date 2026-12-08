@@ -274,6 +274,54 @@ foreach (['http://localhost/x/', 'http://127.0.0.1:8000/', 'http://site.test/'] 
 $put('site.json', json_encode(['analytics' => ['google' => "G-1');alert(1)//"]] + $tracked));
 $check('malformed ID ignored', ! str_contains($get('/sub/')['body'], 'analytics.js'));
 
+// lw-form
+$fields = [
+	['name' => 'name', 'type' => 'text', 'label' => 'Name <x>', 'required' => true, 'width' => 'half'],
+	['name' => 'email', 'type' => 'email', 'label' => 'Email', 'required' => true, 'hideLabel' => true, 'placeholder' => 'Email'],
+	['name' => 'topic', 'type' => 'select', 'label' => 'Topic', 'options' => ['sales' => 'Sales & Demo']],
+	['name' => 'message', 'type' => 'textarea', 'label' => 'Message'],
+];
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en',
+	'components' => ['form' => ['contact' => ['recipient' => 'to@example.com', 'subject' => 'Hello', 'inputClass' => 'form-control', 'fields' => $fields]]],
+	'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html'], '/contact/' => ['title' => 'C', 'source' => 'content/form.html']]]));
+$put('content/form.html', '<section class="section"><div class="container"><lw-form name="contact"></lw-form></div></section>');
+$session = new class extends LWCMS\Engine\Session {
+	public array $data = [];
+	public function get(string $key): mixed { return $this->data[$key] ?? null; }
+	public function set(string $key, mixed $value): void { $this->data[$key] = $value; }
+};
+$mails = [];
+$rate = "{$dir}/rate";
+$send = static function (string $to, string $subject, string $body, ?string $reply) use (&$mails): void { $mails[] = compact('to', 'subject', 'body', 'reply'); };
+$call = static function (string $method, string $uri, array $post = [], string $ip = '1.1.1.1', ?Closure $with = null) use ($dir, $session, $send, $rate): array {
+	return Engine::handle($dir, $method, $uri, null, '2026-12-05', request: ['session' => $session, 'send' => $with ?? $send, 'rateDir' => $rate, 'post' => $post, 'server' => ['REMOTE_ADDR' => $ip]]);
+};
+$token = static fn(array $r): string => preg_match('~name="lw_token" value="([0-9a-f]{64})"~', $r['body'], $m) ? $m[1] : '';
+$shown = $call('GET', '/sub/contact/');
+$check('form rendered', str_contains($shown['body'], '<form class="form" id="form-contact" method="post" action="/sub/contact/#form-contact">') && $shown['headers']['Cache-Control'] === 'no-store');
+$check('labels, classes and escaping', str_contains($shown['body'], 'Name &lt;x&gt;') && str_contains($shown['body'], 'class="hidden-label"') && str_contains($shown['body'], '<div class="field half">') && str_contains($shown['body'], 'class="form-control"'));
+$good = ['lw_form' => 'contact', 'name' => 'Ann <b>', 'email' => 'ann@example.org', 'topic' => 'sales', 'message' => "Line one\r\nLine two"];
+$r = $call('POST', '/sub/contact/', $good + ['lw_token' => $token($shown)]);
+$check('sent and redirected', $r['status'] === 303 && $r['headers']['Location'] === '/sub/contact/' && count($mails) === 1);
+$check('as typed, reply to visitor, quick sends flagged', $mails[0]['to'] === 'to@example.com' && $mails[0]['subject'] === '[possible spam] Hello' && $mails[0]['reply'] === 'ann@example.org' && str_contains($mails[0]['body'], 'Ann <b>') && str_contains($mails[0]['body'], "Topic: Sales & Demo") && str_contains($mails[0]['body'], "Line one\nLine two"));
+$check('success shows once', str_contains($call('GET', '/sub/contact/')['body'], 'role="status"') && str_contains($call('GET', '/sub/contact/')['body'], '<form '));
+$check('token works once', $call('POST', '/sub/contact/', $good + ['lw_token' => $token($shown)], '2.2.2.2')['status'] === 403 && count($mails) === 1);
+$r = $call('POST', '/sub/contact/', ['email' => 'nope', 'name' => '', 'topic' => 'x', 'lw_token' => $token($call('GET', '/sub/contact/'))] + $good, '3.3.3.3');
+$check('errors shown and values kept', $r['status'] === 422 && substr_count($r['body'], 'class="field-error"') === 3 && str_contains($r['body'], 'value="nope"') && str_contains($r['body'], 'aria-invalid="true"'));
+$r = $call('POST', '/sub/contact/', ['website_url' => 'x', 'lw_token' => $token($call('GET', '/sub/contact/'))] + $good, '4.4.4.4');
+$check('hidden field filled: nothing sent', $r['status'] === 303 && count($mails) === 1);
+$call('GET', '/sub/contact/');
+$check('array refused', $call('POST', '/sub/contact/', ['name' => ['a']] + $good, '5.5.5.5')['status'] === 400);
+$r = $call('POST', '/sub/contact/', $good + ['lw_token' => $token($call('GET', '/sub/contact/'))], '6.6.6.6', static function (): void { throw new RuntimeException('smtp secret detail'); });
+$check('send failure keeps values, hides detail', $r['status'] === 502 && str_contains($r['body'], 'could not be sent') && ! str_contains($r['body'], 'secret detail') && str_contains($r['body'], 'Line one'));
+foreach ([1, 2, 3] as $n) {
+	$call('POST', '/sub/contact/', $good, '7.7.7.7');
+}
+$check('rate limited', $call('POST', '/sub/contact/', $good, '7.7.7.7')['status'] === 429);
+$check('no POST without a form', $call('POST', '/sub/', $good)['status'] === 405);
+$r = Engine::handle($dir, 'GET', '/sub/contact/', null, '2026-12-05', request: ['session' => $session]);
+$check('no mail settings: unavailable', str_contains($r['body'], 'not available') && ! str_contains($r['body'], '<form'));
+
 $check('header scrolls by default', str_contains($get('/')['body'], '<header class="site-header">'));
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'header' => ['fixed' => true, 'brand' => 'content/brand.html', 'extra' => 'content/extra.html'], 'scripts' => ['/assets/js/custom.js', 'https://CDN.example/a.js'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html', 'scripts' => ['/assets/page.js']]]]));
 $put('content/brand.html', '<img src="/assets/logo.svg" alt="F">');

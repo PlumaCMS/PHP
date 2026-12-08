@@ -9,12 +9,18 @@ use LWCMS\Engine\Html as H;
 /** Renders the standard layout, using the classes in CLASS-SPEC. */
 final class Renderer
 {
-	public function __construct(private readonly Site $site, private readonly string $today)
+	/** Whether the page last rendered held a form, and needs Turnstile's script. */
+	public bool $hasForm = false;
+	public bool $turnstile = false;
+	private string $path = '/';
+
+	public function __construct(private readonly Site $site, private readonly string $today, private readonly ?Forms $forms = null)
 	{
 	}
 
 	public function page(Page $page, int $number = 1): ?string
 	{
+		$this->path = $page->path;
 		if ($page->collection !== null) {
 			return $this->listing($page, $number);
 		}
@@ -362,12 +368,20 @@ final class Renderer
 	{
 		$body = str_replace('<lw-year></lw-year>', substr($this->today, 0, 4), $body);
 		$base = $this->site->basePath();
+		if ($base !== '') {
+			$body = preg_replace_callback(
+				'#(\s(?:href|src|poster)\s*=\s*["\'])/(?!/)#i',
+				static fn(array $m) => $m[1] . H::e($base) . '/',
+				$body,
+			);
+		}
 
-		return $base === '' ? $body : preg_replace_callback(
-			'#(\s(?:href|src|poster)\s*=\s*["\'])/(?!/)#i',
-			static fn(array $m) => $m[1] . H::e($base) . '/',
-			$body,
-		);
+		return preg_replace_callback(Forms::ELEMENT, function (array $found): string {
+			$this->hasForm = true;
+			$this->turnstile = $this->turnstile || isset($this->site->get('components', [])['form'][$found[1]]['turnstileSiteKey']);
+
+			return $this->forms?->render($found[1], $this->path) ?? '';
+		}, $body);
 	}
 
 	private function document(Page $page, string $main, bool $canonical = true, int $number = 1, int $neighbors = 1): string
@@ -411,6 +425,9 @@ final class Renderer
 		}
 		foreach ([...$site->get('scripts', []), ...$page->get('scripts', [])] as $script) {
 			$head .= '<script src="' . H::url($site->href($script)) . '" defer></script>';
+		}
+		if ($this->turnstile) {
+			$head .= '<script src="' . Forms::TURNSTILE . '/turnstile/v0/api.js" async defer></script>';
 		}
 		if (Analytics::of($site) !== []) {
 			$head .= '<script src="' . H::url($site->href(Analytics::PATH)) . '" defer></script>';

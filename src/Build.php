@@ -45,6 +45,17 @@ final class Build
 
 		$messages = [];
 		self::copy($engine . '/src', $output . '/engine', $messages, php: true);
+		if (class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
+			self::mkdir($output . '/engine/lib');
+			self::copy(dirname((new \ReflectionClass(\PHPMailer\PHPMailer\PHPMailer::class))->getFileName()), $output . '/engine/lib/PHPMailer', $messages, php: true);
+			// Its license goes where it goes.
+			$license = dirname((new \ReflectionClass(\PHPMailer\PHPMailer\PHPMailer::class))->getFileName(), 2) . '/LICENSE';
+			if (is_file($license)) {
+				copy($license, $output . '/engine/lib/PHPMailer/LICENSE');
+			}
+		} elseif ($site->get('components', []) !== []) {
+			$messages[] = 'warning: PHPMailer is not installed in the engine, so forms in this build cannot send. Run composer install there.';
+		}
 		self::copy($site->root . '/content', $output . '/site/content', $messages);
 		copy($site->root . '/site.json', $output . '/site/site.json');
 		self::mkdir($output . '/public');

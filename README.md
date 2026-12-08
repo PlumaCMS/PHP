@@ -71,6 +71,22 @@ build output, which rebuilding keeps.
 Validate sites with `lw validate`. The engine expects a valid site and does only the checks
 it needs to stay safe.
 
+## Forms
+
+A site defines forms in `site.json` and places them with `<lw-form name="..."></lw-form>`
+(COMPONENT-SPEC.md). Mail settings go in `.env` in the site directory, or at the top of a build:
+
+```
+LW_MAIL_PROVIDER=smtp
+LW_MAIL_FROM="Site Name <website@example.com>"
+LW_MAIL_HOST=smtp.example.com
+LW_MAIL_USER=...
+LW_MAIL_PASSWORD=...
+```
+
+Port 587 with STARTTLS is the default. Without these settings a form shows that it is unavailable,
+and the error log says which one is missing.
+
 ## Done
 
 Pages, collection listings with pagination, articles, 404, draft and future-dated posts,

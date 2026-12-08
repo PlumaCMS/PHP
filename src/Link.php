@@ -36,6 +36,7 @@ final class Link
 				. "\t\$_SERVER['REQUEST_METHOD'] ?? 'GET',\n"
 				. "\t\$_SERVER['REQUEST_URI'] ?? '/',\n"
 				. "\t" . var_export($site->url, true) . ",\n"
+				. "\trequest: ['server' => \$_SERVER, 'post' => \$_POST],\n"
 				. ");\n"
 				. "http_response_code(\$response['status']);\n"
 				. "foreach (\$response['headers'] as \$name => \$value) {\n\theader(\"{\$name}: {\$value}\");\n}\n"

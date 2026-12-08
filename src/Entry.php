@@ -13,20 +13,24 @@ namespace LWCMS\Engine;
  */
 final class Entry
 {
-	/** @param array<string, mixed> $server */
-	public static function respond(string $siteDir, array $server): array
+	/**
+	 * @param array<string, mixed> $server
+	 * @param array<string, mixed> $post
+	 */
+	public static function respond(string $siteDir, array $server, array $post = []): array
 	{
 		return Engine::handle(
 			$siteDir,
 			(string) ($server['REQUEST_METHOD'] ?? 'GET'),
 			(string) ($server['REQUEST_URI'] ?? '/'),
+			request: ['server' => $server, 'post' => $post],
 		);
 	}
 
 	public static function run(string $siteDir): void
 	{
 		ini_set('display_errors', '0');
-		$response = self::respond($siteDir, $_SERVER);
+		$response = self::respond($siteDir, $_SERVER, $_POST);
 		http_response_code($response['status']);
 		foreach ($response['headers'] as $name => $value) {
 			header("{$name}: {$value}");

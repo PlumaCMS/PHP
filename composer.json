@@ -7,7 +7,8 @@
     "php": "^8.3",
     "ext-json": "*",
     "ext-fileinfo": "*",
-    "ext-mbstring": "*"
+    "ext-mbstring": "*",
+    "phpmailer/phpmailer": "^6.9 || ^7.0"
   },
   "autoload": {
     "psr-4": {

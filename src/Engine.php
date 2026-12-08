@@ -68,16 +68,26 @@ final class Engine
 	 *
 	 * @return array{status: int, headers: array<string, string>, body: string}
 	 */
-	public static function handle(string $siteDir, string $method, string $uri, ?string $urlOverride = null, ?string $today = null, ?string $envFile = null): array
+	public static function handle(
+		string $siteDir,
+		string $method,
+		string $uri,
+		?string $urlOverride = null,
+		?string $today = null,
+		?string $envFile = null,
+		array $request = [],
+	): array
 	{
 		try {
-			if ($method !== 'GET' && $method !== 'HEAD') {
+			if ($method !== 'GET' && $method !== 'HEAD' && $method !== 'POST') {
 				return self::response(405, 'Method not allowed', ['Allow' => 'GET, HEAD']);
 			}
 			$env = Env::load($envFile ?? $siteDir . '/.env');
 			$site = Site::load($siteDir, $urlOverride ?? $env->get('LW_SITE_URL'));
 			$today ??= $site->today();
-			$renderer = new Renderer($site, $today);
+			$session = $request['session'] ?? new Session(str_starts_with($site->url, 'https://'));
+			$forms = new Forms($site, $env, $session, $request['send'] ?? null, $request['verify'] ?? null, $request['rateDir'] ?? null);
+			$renderer = new Renderer($site, $today, $forms);
 
 			[$path, $query] = array_pad(explode('?', $uri, 2), 2, '');
 			$path = rawurldecode($path);
@@ -90,6 +100,21 @@ final class Engine
 			$analytics = Analytics::of($site);
 			if ($path === Analytics::PATH && $analytics !== []) {
 				return self::finish($method, self::response(200, Analytics::script($analytics), ['Content-Type' => 'text/javascript; charset=utf-8']));
+			}
+
+			$status = 200;
+			if ($method === 'POST') {
+				// Only a page that holds a form takes a POST.
+				$posted = $site->find($path, $today);
+				$onPage = $posted === null || $posted->collection !== null ? [] : self::formsOn($site, $posted);
+				if ($onPage === []) {
+					return self::response(405, 'Method not allowed', ['Allow' => 'GET, HEAD']);
+				}
+				$server = $request['server'] ?? [];
+				$status = $forms->submit($onPage, $request['post'] ?? [], self::address($server, $env), (int) ($server['CONTENT_LENGTH'] ?? 0));
+				if ($status === 303) {
+					return self::response(303, '', ['Location' => $site->href($posted->path), 'Cache-Control' => 'no-store']);
+				}
 			}
 
 			$router = new Router($site, $today);
@@ -113,14 +138,51 @@ final class Engine
 				}
 			}
 			$html = $page !== null && $number >= 1 ? $renderer->page($page, $number) : null;
-			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response(200, $html);
+			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response($status, $html);
+			if ($renderer->hasForm) {
+				$response['headers']['Cache-Control'] = 'no-store';
+			}
 			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []), [...$site->get('scripts', []), ...($html === null ? [] : $page->get('scripts', []))], $analytics);
+			if ($renderer->turnstile) {
+				$response['headers']['Content-Security-Policy'] = self::withTurnstile($response['headers']['Content-Security-Policy']);
+			}
 		} catch (Throwable $error) {
 			// ERR-1: details go to the log, never to the visitor.
 			error_log('LWCMS: ' . $error);
 			$response = self::response(500, 'Something went wrong.');
 		}
 		return self::finish($method, $response);
+	}
+
+	/** @return list<string> Names of the forms in a page's hero and body. */
+	private static function formsOn(Site $site, Page $page): array
+	{
+		$html = ($page->get('hero') === null ? '' : $site->fragment($page->get('hero'))) . $site->body($page);
+		preg_match_all(Forms::ELEMENT, $html, $found);
+
+		return $found[1];
+	}
+
+	/** REQ-3: a forwarded address counts only when it comes from the configured proxy. */
+	private static function address(array $server, Env $env): string
+	{
+		$address = (string) ($server['REMOTE_ADDR'] ?? '');
+		if ($address !== '' && $address === $env->get('LW_TRUSTED_PROXY') && isset($server['HTTP_X_FORWARDED_FOR'])) {
+			$forwarded = explode(',', (string) $server['HTTP_X_FORWARDED_FOR']);
+
+			return trim((string) end($forwarded));
+		}
+
+		return $address;
+	}
+
+	private static function withTurnstile(string $policy): string
+	{
+		$policy = str_contains($policy, 'script-src')
+			? str_replace("script-src 'self'", "script-src 'self' " . Forms::TURNSTILE, $policy)
+			: $policy . "; script-src 'self' " . Forms::TURNSTILE;
+
+		return $policy . "; frame-src 'self' " . Forms::TURNSTILE;
 	}
 
 	private static function finish(string $method, array $response): array
