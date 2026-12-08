@@ -57,8 +57,7 @@ final class Renderer
 		$collection = $this->site->collections()[$page->parent];
 		$content = '<header class="article-header"><h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
-			. ($docs ? '' : $this->byline($page))
-			. ($docs && $page->get('modified') ? '<p class="meta">Updated ' . $this->time($page->get('modified')) . '</p>' : '')
+			. $this->byline($page)
 			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
 			. ($docs ? $this->pager($page) : '<p class="back"><a href="' . H::url($this->site->href($collection['path'])) . '">'
 				. H::e($this->label('back', ['{collection}' => $collection['title']])) . '</a></p>');
@@ -380,7 +379,7 @@ final class Renderer
 	/** @param array<string, string> $values */
 	private function label(string $key, array $values = []): string
 	{
-		$defaults = ['readMore' => 'Read more', 'viewAll' => 'View all {count} articles', 'back' => 'Back to {collection}', 'previous' => 'Previous', 'next' => 'Next', 'filter' => 'Filter articles', 'noMatches' => 'No matching articles', 'menu' => 'Menu', 'colorScheme' => 'Switch color scheme'];
+		$defaults = ['readMore' => 'Read more', 'viewAll' => 'View all {count} articles', 'back' => 'Back to {collection}', 'previous' => 'Previous', 'next' => 'Next', 'updated' => 'Updated {date}', 'filter' => 'Filter articles', 'noMatches' => 'No matching articles', 'menu' => 'Menu', 'colorScheme' => 'Switch color scheme'];
 
 		return strtr($this->site->get('labels', [])[$key] ?? $defaults[$key], $values);
 	}
@@ -392,7 +391,10 @@ final class Renderer
 			$parts[] = $this->time($date);
 		}
 		if ($name = ($page->get('author') ?? $this->site->get('author'))['name'] ?? null) {
-			$parts[] = '<span>' . H::e($name) . '</span>';
+			$parts[] = '<span class="author">' . H::e($name) . '</span>';
+		}
+		if (($changed = $page->get('modified')) && $changed !== $page->get('published')) {
+			$parts[] = '<span class="updated">' . str_replace('{date}', $this->time($changed), H::e($this->label('updated'))) . '</span>';
 		}
 
 		return $parts === [] ? '' : '<p class="meta">' . implode(' · ', $parts) . '</p>';

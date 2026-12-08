@@ -185,7 +185,7 @@ $check('sidebar order', $order($page) === ['Intro', 'More &lt;x&gt;', 'Extra', '
 $check('current page', str_contains($page, 'href="/docs/setup" aria-current="page"'));
 $check('home marked on the listing', str_contains($get('/docs/')['body'], 'class="collection-home" href="/docs/" aria-current="page"'));
 $check('pager', str_contains($page, 'rel="prev" href="/docs/extra"') && str_contains($page, 'rel="next" href="/docs/zeta"'));
-$check('no byline', ! str_contains($page, '<time'));
+$check('no dates unless given', ! str_contains($page, '<time'));
 foreach (['/docs/' => 'site collection-index docs', '/docs/section/basics/' => 'site collection-index term-index docs', '/blog/two' => null, '/nope' => 'site not-found'] as $uri => $want) {
 	if ($want !== null) {
 		$check("body classes {$uri}", str_contains($get($uri)['body'], '<body class="' . $want . '"'));
@@ -340,6 +340,12 @@ $check('limited, with a link to the rest', ! str_contains($body, '>Three<') && s
 $check('navigation has a hidden filter', str_contains($get('/kb/one')['body'], 'class="filter" placeholder="Filter articles" aria-label="Filter articles" autocomplete="off" hidden>') && str_contains($get('/kb/one')['body'], 'src="/lw/filter.js"'));
 $check('filter script served, only where needed', $get('/lw/filter.js')['status'] === 200 && ! str_contains($get('/')['body'], 'filter.js'));
 $check('navigation leads home', str_contains($get('/kb/one')['body'], 'hidden><a class="collection-home" href="/kb/">KB</a>'));
+$items['one'] += ['author' => ['name' => 'Ann <b>'], 'published' => '2026-11-20', 'modified' => '2026-11-24'];
+$items['two'] += ['published' => '2026-11-20', 'modified' => '2026-11-20'];
+$put('content/kb/index.json', json_encode($items));
+$one = $get('/kb/one')['body'];
+$check('docs byline: date, author, updated', str_contains($one, '<time datetime="2026-11-20">') && str_contains($one, '<span class="author">Ann &lt;b&gt;</span>') && str_contains($one, '<span class="updated">Updated <time datetime="2026-11-24">'));
+$check('same day is not an update', ! str_contains($get('/kb/two')['body'], 'class="updated"'));
 $check('articles keep the navigation', str_contains($get('/kb/one')['body'], 'class="sidebar"'));
 
 $check('header scrolls by default', str_contains($get('/')['body'], '<header class="site-header">'));
