@@ -17,19 +17,27 @@ final class Engine
 	];
 
 	/**
-	 * Widens the policy for the external style sheets and scripts the site lists (AST-6,
-	 * AST-7), and no further.
+	 * Widens the policy for the external style sheets, scripts and analytics the site
+	 * lists (AST-6, AST-7, ANA-3), and no further.
 	 *
 	 * @param list<string> $styles
 	 * @param list<string> $scripts
+	 * @param array<string, string> $analytics
 	 */
-	private static function policy(array $styles, array $scripts): string
+	private static function policy(array $styles, array $scripts, array $analytics): string
 	{
 		$sheets = self::origins($styles);
 		// An icon sheet loads its font from its own origin; Google Fonts serves them from another.
 		$fonts = in_array('https://fonts.googleapis.com', $sheets, true) ? [...$sheets, 'https://fonts.gstatic.com'] : $sheets;
 		$policy = self::HEADERS['Content-Security-Policy'];
-		foreach (['style-src' => $sheets, 'font-src' => $fonts, 'script-src' => self::origins($scripts)] as $directive => $origins) {
+		$needed = Analytics::sources($analytics);
+		$directives = [
+			'style-src' => $sheets,
+			'font-src' => $fonts,
+			'script-src' => array_values(array_unique([...self::origins($scripts), ...$needed['script-src']])),
+			'connect-src' => $needed['connect-src'],
+		];
+		foreach ($directives as $directive => $origins) {
 			if ($origins !== []) {
 				$policy .= "; {$directive} 'self' " . implode(' ', $origins);
 			}
@@ -79,6 +87,11 @@ final class Engine
 			}
 			parse_str($query, $params);
 
+			$analytics = Analytics::of($site);
+			if ($path === Analytics::PATH && $analytics !== []) {
+				return self::finish($method, self::response(200, Analytics::script($analytics), ['Content-Type' => 'text/javascript; charset=utf-8']));
+			}
+
 			$router = new Router($site, $today);
 			$target = $router->redirect($path, $params);
 			if (is_string($target)) {
@@ -101,7 +114,7 @@ final class Engine
 			}
 			$html = $page !== null && $number >= 1 ? $renderer->page($page, $number) : null;
 			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response(200, $html);
-			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []), $site->get('scripts', []));
+			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []), $site->get('scripts', []), $analytics);
 		} catch (Throwable $error) {
 			// ERR-1: details go to the log, never to the visitor.
 			error_log('LWCMS: ' . $error);

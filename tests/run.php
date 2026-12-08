@@ -253,6 +253,22 @@ $check('nothing injected', ! str_contains($csp, 'script-src') && ! str_contains(
 $check('external style linked as written', str_contains($r['body'], 'href="https://fonts.googleapis.com/css2?family=A:wght@1;2&amp;display=swap"') && str_contains($r['body'], 'href="/sub/assets/a.css"'));
 $check('404 has the same policy', $get('/nope')['headers']['Content-Security-Policy'] === $csp);
 
+$tracked = ['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'analytics' => ['google' => 'G-ABC1234567', 'clarity' => 'abcde12345'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']]];
+$put('site.json', json_encode($tracked));
+$r = $get('/sub/');
+$check('analytics script linked', str_contains($r['body'], '<script src="/sub/lw/analytics.js" defer></script>') && ! str_contains($r['body'], 'gtag'));
+$csp = $r['headers']['Content-Security-Policy'];
+$check('analytics origins allowed', str_contains($csp, "; script-src 'self' https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; connect-src 'self' https://*.google-analytics.com"));
+$js = $get('/sub/lw/analytics.js');
+$check('analytics script served', $js['status'] === 200 && str_starts_with($js['headers']['Content-Type'], 'text/javascript') && str_contains($js['body'], "gtag/js?id=G-ABC1234567") && str_contains($js['body'], 'clarity.ms/tag/abcde12345'));
+foreach (['http://localhost/x/', 'http://127.0.0.1:8000/', 'http://site.test/'] as $local) {
+	$put('site.json', json_encode(['url' => $local] + $tracked));
+	$r = $get('/');
+	$check("no analytics on {$local}", ! str_contains($r['body'], 'analytics.js') && ! str_contains($r['headers']['Content-Security-Policy'], 'google') && $get('/lw/analytics.js')['status'] === 404);
+}
+$put('site.json', json_encode(['analytics' => ['google' => "G-1');alert(1)//"]] + $tracked));
+$check('malformed ID ignored', ! str_contains($get('/sub/')['body'], 'analytics.js'));
+
 $check('header scrolls by default', str_contains($get('/')['body'], '<header class="site-header">'));
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'header' => ['fixed' => true, 'brand' => 'content/brand.html', 'extra' => 'content/extra.html'], 'scripts' => ['/assets/js/custom.js', 'https://CDN.example/a.js'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html', 'scripts' => ['/assets/page.js']]]]));
 $put('content/brand.html', '<img src="/assets/logo.svg" alt="F">');

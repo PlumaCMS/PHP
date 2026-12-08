@@ -411,6 +411,9 @@ final class Renderer
 		foreach ([...$site->get('scripts', []), ...$page->get('scripts', [])] as $script) {
 			$head .= '<script src="' . H::url($site->href($script)) . '" defer></script>';
 		}
+		if (Analytics::of($site) !== []) {
+			$head .= '<script src="' . H::url($site->href(Analytics::PATH)) . '" defer></script>';
+		}
 		if ($article) {
 			$data = array_filter([
 				'@context' => 'https://schema.org', '@type' => $page->type(), 'headline' => $page->get('title'),
