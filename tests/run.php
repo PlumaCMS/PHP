@@ -253,6 +253,10 @@ $check('nothing injected', ! str_contains($csp, 'script-src') && ! str_contains(
 $check('external style linked as written', str_contains($r['body'], 'href="https://fonts.googleapis.com/css2?family=A:wght@1;2&amp;display=swap"') && str_contains($r['body'], 'href="/sub/assets/a.css"'));
 $check('404 has a banner and a section', str_contains($get('/nope')['body'], '<header class="banner"><div class="container"><h1>Page not found</h1></div></header><section class="section">'));
 $check('404 has the same policy', $get('/nope')['headers']['Content-Security-Policy'] === $csp);
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en', 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html'], '/chart/' => ['title' => 'C', 'source' => 'content/w.html', 'scripts' => ['https://charts.example/chart.js']]]]));
+$r = $get('/chart/');
+$check("page script's origin allowed on its page", str_contains($r['headers']['Content-Security-Policy'], "script-src 'self' https://charts.example") && str_contains($r['body'], '<script src="https://charts.example/chart.js" defer></script>'));
+$check('and on no other', ! str_contains($get('/')['headers']['Content-Security-Policy'], 'charts.example') && ! str_contains($get('/nope')['headers']['Content-Security-Policy'], 'charts.example'));
 
 $tracked = ['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'analytics' => ['google' => 'G-ABC1234567', 'clarity' => 'abcde12345'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']]];
 $put('site.json', json_encode($tracked));

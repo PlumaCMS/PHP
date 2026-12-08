@@ -114,7 +114,7 @@ final class Engine
 			}
 			$html = $page !== null && $number >= 1 ? $renderer->page($page, $number) : null;
 			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response(200, $html);
-			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []), $site->get('scripts', []), $analytics);
+			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []), [...$site->get('scripts', []), ...($html === null ? [] : $page->get('scripts', []))], $analytics);
 		} catch (Throwable $error) {
 			// ERR-1: details go to the log, never to the visitor.
 			error_log('LWCMS: ' . $error);
