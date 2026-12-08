@@ -175,7 +175,7 @@ $put('content/docs/index.json', json_encode([
 $put('content/docs/b.html', '<h2>B</h2>');
 $order = static function (string $html): array {
 	preg_match('#<nav class="sidebar".*?</nav>#s', $html, $nav);
-	preg_match_all('#>([^<>]+)</(?:a|p)>#', $nav[0] ?? '', $found);
+	preg_match_all('#>([^<>]+)</(?:a|p)>#', preg_replace('#<p class="filter-none".*?</p>#', '', $nav[0] ?? ''), $found);
 
 	return $found[1];
 };
@@ -321,6 +321,24 @@ $check('rate limited', $call('POST', '/sub/contact/', $good, '7.7.7.7')['status'
 $check('no POST without a form', $call('POST', '/sub/', $good)['status'] === 405);
 $r = Engine::handle($dir, 'GET', '/sub/contact/', null, '2026-12-05', request: ['session' => $session]);
 $check('no mail settings: unavailable', str_contains($r['body'], 'not available') && ! str_contains($r['body'], '<form'));
+
+// Topic blocks
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'T', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'taxonomies' => ['topic' => ['title' => 'Topics', 'terms' => ['a' => 'Alpha', 'b' => 'Beta']]],
+	'collections' => ['kb' => ['path' => '/kb/', 'title' => 'KB', 'layout' => 'docs', 'index' => 'content/kb/index.json', 'taxonomies' => ['topic'], 'groupBy' => 'topic', 'listing' => 'topics', 'perTopic' => 2]],
+	'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']]]));
+$items = [];
+foreach (['one' => 'a', 'two' => 'a', 'three' => 'a', 'four' => 'b'] as $slug => $term) {
+	$items[$slug] = ['title' => ucfirst($slug), 'source' => "{$slug}.html", 'order' => count($items) + 1, 'terms' => ['topic' => [$term]]];
+	$put("content/kb/{$slug}.html", '<p>x</p>');
+}
+$put('content/kb/index.json', json_encode($items));
+$body = $get('/kb/')['body'];
+$check('a block per topic', substr_count($body, '<section class="topic">') === 2 && str_contains($body, '<h2><a href="/kb/topic/a/">Alpha</a></h2>') && ! str_contains($body, 'class="sidebar"'));
+$check('limited, with a link to the rest', ! str_contains($body, '>Three<') && substr_count($body, 'class="more"') === 1 && str_contains($body, '>View all 3 articles</a>'));
+$check('navigation has a hidden filter', str_contains($get('/kb/one')['body'], 'class="filter" placeholder="Filter articles" aria-label="Filter articles" autocomplete="off" hidden>') && str_contains($get('/kb/one')['body'], 'src="/lw/filter.js"'));
+$check('filter script served, only where needed', $get('/lw/filter.js')['status'] === 200 && ! str_contains($get('/')['body'], 'filter.js'));
+$check('articles keep the navigation', str_contains($get('/kb/one')['body'], 'class="sidebar"'));
 
 $check('header scrolls by default', str_contains($get('/')['body'], '<header class="site-header">'));
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'header' => ['fixed' => true, 'brand' => 'content/brand.html', 'extra' => 'content/extra.html'], 'scripts' => ['/assets/js/custom.js', 'https://CDN.example/a.js'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html', 'scripts' => ['/assets/page.js']]]]));

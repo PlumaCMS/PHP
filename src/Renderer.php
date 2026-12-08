@@ -12,6 +12,7 @@ final class Renderer
 	/** Whether the page last rendered held a form, and needs Turnstile's script. */
 	public bool $hasForm = false;
 	public bool $turnstile = false;
+	private bool $filter = false;
 	private string $path = '/';
 
 	public function __construct(private readonly Site $site, private readonly string $today, private readonly ?Forms $forms = null)
@@ -70,10 +71,10 @@ final class Renderer
 	}
 
 	/** Puts a collection's content next to its docs navigation, its widgets, or both. */
-	private function beside(string $collection, Page $page, string $content, string $where = 'index'): string
+	private function beside(string $collection, Page $page, string $content, string $where = 'index', bool $plain = false): string
 	{
 		$widgets = $this->placed($collection, $where, 'side');
-		if (! $this->site->isDocs($collection)) {
+		if ($plain || ! $this->site->isDocs($collection)) {
 			return $widgets === '' ? '<div class="container">' . $content . '</div>'
 				: '<div class="container with-sidebar trailing">' . $content . '<aside class="sidebar widgets">' . $widgets . '</aside></div>';
 		}
@@ -216,6 +217,11 @@ final class Renderer
 				. H::e($this->site->collections()[$page->collection]['title']) . '</a></p>',
 			$page->get('description') ? '<p class="lead">' . H::e($page->get('description')) . '</p>' : '',
 		);
+		if ($page->term === null && $this->topics($page->collection)) {
+			$main = '<section class="section">' . $this->topicBlocks($page->collection) . '</section>';
+
+			return $this->document($page, $header . $this->beside($page->collection, $page, $main, plain: true) . $this->below($page->collection, 'index'), number: $number, neighbors: $pages);
+		}
 		$main = '<section class="section"><div class="collection">';
 		foreach (array_slice($articles, ($number - 1) * $size, $size) as $article) {
 			$main .= '<article class="collection-item"><h2><a href="' . H::url($this->site->href($article->path)) . '">'
@@ -232,11 +238,43 @@ final class Renderer
 		return $this->document($page, $header . $this->beside($page->collection, $page, $main) . $this->below($page->collection, 'index'), number: $number, neighbors: $pages);
 	}
 
+	private function topics(string $collection): bool
+	{
+		$settings = $this->site->collections()[$collection];
+
+		return $this->site->isDocs($collection) && ($settings['listing'] ?? '') === 'topics' && isset($settings['groupBy']);
+	}
+
+	/** One block for each topic, in the order of the navigation (COL-10, COL-11). */
+	private function topicBlocks(string $collection): string
+	{
+		$settings = $this->site->collections()[$collection];
+		$html = '';
+		foreach ($this->site->grouped($collection, $this->site->articles($collection, $this->today)) as $term => $articles) {
+			$term = (string) $term;
+			$label = $term === '' ? '' : ($this->site->label($settings['groupBy'], $term) ?? $term);
+			$url = $term === '' ? '' : $this->site->href($this->site->termUrl($collection, $settings['groupBy'], $term));
+			$shown = $term === '' ? $articles : array_slice($articles, 0, $settings['perTopic'] ?? 5);
+			$html .= '<section class="topic">' . ($term === '' ? '' : '<h2><a href="' . H::url($url) . '">' . H::e($label) . '</a></h2>')
+				. $this->linkList(array_map(static fn(Page $a) => [$a->path, $a->get('title', '')], array_values($shown)));
+			if (count($articles) > count($shown)) {
+				$more = $this->label('viewAll', ['{count}' => (string) count($articles)]);
+				$html .= '<p class="more"><a href="' . H::url($url) . '" aria-label="' . H::e("{$more}: {$label}") . '">' . H::e($more) . '</a></p>';
+			}
+			$html .= '</section>';
+		}
+
+		return $html === '' ? '<p class="meta">No articles yet.</p>' : '<div class="topics">' . $html . '</div>';
+	}
+
 	/** Every public article of a docs collection, grouped if the collection asks for it. */
 	private function sidebar(string $collection, Page $current): string
 	{
 		$settings = $this->site->collections()[$collection];
-		$html = '<nav class="sidebar" aria-label="' . H::e($settings['title']) . '">';
+		$this->filter = true;
+		$words = H::e($this->label('filter'));
+		$html = '<nav class="sidebar" aria-label="' . H::e($settings['title']) . '">'
+			. '<input type="search" class="filter" placeholder="' . $words . '" aria-label="' . $words . '" autocomplete="off" hidden>';
 		foreach ($this->site->grouped($collection, $this->site->articles($collection, $this->today)) as $term => $articles) {
 			if ((string) $term !== '') {
 				$html .= '<p>' . H::e($this->site->label($settings['groupBy'], (string) $term) ?? (string) $term) . '</p>';
@@ -249,7 +287,7 @@ final class Renderer
 			$html .= '</ul>';
 		}
 
-		return $html . '</nav>';
+		return $html . '<p class="filter-none" role="status" hidden>' . H::e($this->label('noMatches')) . '</p></nav>';
 	}
 
 	private function pager(Page $page): string
@@ -340,7 +378,7 @@ final class Renderer
 	/** @param array<string, string> $values */
 	private function label(string $key, array $values = []): string
 	{
-		$defaults = ['readMore' => 'Read more', 'back' => 'Back to {collection}', 'previous' => 'Previous', 'next' => 'Next', 'menu' => 'Menu', 'colorScheme' => 'Switch color scheme'];
+		$defaults = ['readMore' => 'Read more', 'viewAll' => 'View all {count} articles', 'back' => 'Back to {collection}', 'previous' => 'Previous', 'next' => 'Next', 'filter' => 'Filter articles', 'noMatches' => 'No matching articles', 'menu' => 'Menu', 'colorScheme' => 'Switch color scheme'];
 
 		return strtr($this->site->get('labels', [])[$key] ?? $defaults[$key], $values);
 	}
@@ -428,6 +466,9 @@ final class Renderer
 		}
 		if ($this->turnstile) {
 			$head .= '<script src="' . Forms::TURNSTILE . '/turnstile/v0/api.js" async defer></script>';
+		}
+		if ($this->filter) {
+			$head .= '<script src="' . H::url($site->href(Filter::PATH)) . '" defer></script>';
 		}
 		if (Analytics::of($site) !== []) {
 			$head .= '<script src="' . H::url($site->href(Analytics::PATH)) . '" defer></script>';

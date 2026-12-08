@@ -102,6 +102,10 @@ final class Engine
 				return self::finish($method, self::response(200, Analytics::script($analytics), ['Content-Type' => 'text/javascript; charset=utf-8']));
 			}
 
+			if ($path === Filter::PATH) {
+				return self::finish($method, self::response(200, Filter::SCRIPT, ['Content-Type' => 'text/javascript; charset=utf-8']));
+			}
+
 			$status = 200;
 			if ($method === 'POST') {
 				// Only a page that holds a form takes a POST.
