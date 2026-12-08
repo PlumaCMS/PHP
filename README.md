@@ -38,6 +38,10 @@ changes show immediately. The two files hold this machine's paths: do not commit
 (`bin/build` replaces them). Apache needs `mod_rewrite` and `AllowOverride All`. Use this for
 development only, since a web root above `public/` also exposes `site.json` and `content/`.
 
+A site made by `lw create site --engine php` or `lw migrate` has a root `.htaccess` that refuses
+everything outside `public/`, so `.env`, `site.json` and `vendor/` stay private if Apache's web root
+is higher up. Other web servers ignore that file: point their document root at `public/`.
+
 ## Production
 
 ```bash

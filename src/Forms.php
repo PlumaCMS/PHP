@@ -228,7 +228,7 @@ final class Forms
 		} catch (Throwable $error) {
 			error_log("LWCMS: form {$name} could not send: {$error->getMessage()}");
 
-			return $refuse(502, 'Your message could not be sent. Please try again later.');
+			return $refuse(503, 'Your message could not be sent. Please try again later.');
 		}
 
 		return $this->succeeded($name);

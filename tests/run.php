@@ -313,7 +313,7 @@ $check('hidden field filled: nothing sent', $r['status'] === 303 && count($mails
 $call('GET', '/sub/contact/');
 $check('array refused', $call('POST', '/sub/contact/', ['name' => ['a']] + $good, '5.5.5.5')['status'] === 400);
 $r = $call('POST', '/sub/contact/', $good + ['lw_token' => $token($call('GET', '/sub/contact/'))], '6.6.6.6', static function (): void { throw new RuntimeException('smtp secret detail'); });
-$check('send failure keeps values, hides detail', $r['status'] === 502 && str_contains($r['body'], 'could not be sent') && ! str_contains($r['body'], 'secret detail') && str_contains($r['body'], 'Line one'));
+$check('send failure keeps values, hides detail', $r['status'] === 503 && str_contains($r['body'], 'could not be sent') && ! str_contains($r['body'], 'secret detail') && str_contains($r['body'], 'Line one'));
 foreach ([1, 2, 3] as $n) {
 	$call('POST', '/sub/contact/', $good, '7.7.7.7');
 }
