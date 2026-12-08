@@ -251,6 +251,7 @@ $csp = $r['headers']['Content-Security-Policy'];
 $check('listed style origins allowed', str_ends_with($csp, "; style-src 'self' https://fonts.googleapis.com https://cdn.example:8443; font-src 'self' https://fonts.googleapis.com https://cdn.example:8443 https://fonts.gstatic.com"));
 $check('nothing injected', ! str_contains($csp, 'script-src') && ! str_contains($csp, 'bad'));
 $check('external style linked as written', str_contains($r['body'], 'href="https://fonts.googleapis.com/css2?family=A:wght@1;2&amp;display=swap"') && str_contains($r['body'], 'href="/sub/assets/a.css"'));
+$check('404 has a banner and a section', str_contains($get('/nope')['body'], '<header class="banner"><div class="container"><h1>Page not found</h1></div></header><section class="section">'));
 $check('404 has the same policy', $get('/nope')['headers']['Content-Security-Policy'] === $csp);
 
 $tracked = ['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'analytics' => ['google' => 'G-ABC1234567', 'clarity' => 'abcde12345'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']]];

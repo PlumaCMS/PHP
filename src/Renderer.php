@@ -182,7 +182,8 @@ final class Renderer
 	public function notFound(): string
 	{
 		$page = new Page('/404', ['title' => 'Page not found', 'index' => false], '.', 'WebPage');
-		$main = '<section class="section"><div class="container"><h1>Page not found</h1>'
+		$main = $this->banner('Page not found')
+			. '<section class="section"><div class="container"><p>The page you asked for does not exist or has moved.</p>'
 			. '<p><a href="' . H::url($this->site->href('/')) . '">Go to the home page</a></p></div></section>';
 
 		return $this->document($page, $main, canonical: false);
