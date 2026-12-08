@@ -248,7 +248,7 @@ $put('site.json', json_encode([
 ]));
 $r = $get('/');
 $csp = $r['headers']['Content-Security-Policy'];
-$check('listed style origins allowed', str_ends_with($csp, "; style-src 'self' https://fonts.googleapis.com https://cdn.example:8443; font-src 'self' https://fonts.gstatic.com"));
+$check('listed style origins allowed', str_ends_with($csp, "; style-src 'self' https://fonts.googleapis.com https://cdn.example:8443; font-src 'self' https://fonts.googleapis.com https://cdn.example:8443 https://fonts.gstatic.com"));
 $check('nothing injected', ! str_contains($csp, 'script-src') && ! str_contains($csp, 'bad'));
 $check('external style linked as written', str_contains($r['body'], 'href="https://fonts.googleapis.com/css2?family=A:wght@1;2&amp;display=swap"') && str_contains($r['body'], 'href="/sub/assets/a.css"'));
 $check('404 has the same policy', $get('/nope')['headers']['Content-Security-Policy'] === $csp);

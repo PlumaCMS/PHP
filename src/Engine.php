@@ -26,7 +26,8 @@ final class Engine
 	private static function policy(array $styles, array $scripts): string
 	{
 		$sheets = self::origins($styles);
-		$fonts = in_array('https://fonts.googleapis.com', $sheets, true) ? ['https://fonts.gstatic.com'] : [];
+		// An icon sheet loads its font from its own origin; Google Fonts serves them from another.
+		$fonts = in_array('https://fonts.googleapis.com', $sheets, true) ? [...$sheets, 'https://fonts.gstatic.com'] : $sheets;
 		$policy = self::HEADERS['Content-Security-Policy'];
 		foreach (['style-src' => $sheets, 'font-src' => $fonts, 'script-src' => self::origins($scripts)] as $directive => $origins) {
 			if ($origins !== []) {
