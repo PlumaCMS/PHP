@@ -7,7 +7,7 @@ namespace PlumaCMS\Engine;
 /** Starts the analytics services a site names (CONTENT-SPEC.md, ANA-1 to ANA-4). */
 final class Analytics
 {
-	public const PATH = '/lw/analytics.js';
+	public const PATH = '/pluma/analytics.js';
 
 	private const PROVIDERS = [
 		'google' => [

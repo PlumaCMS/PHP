@@ -67,22 +67,22 @@ final class Forms
 
 			return '<p class="form-status error" id="' . $id . '">This form is not available right now.</p>';
 		}
-		$sent = $this->session->get('lw_sent') ?? [];
+		$sent = $this->session->get('pluma_sent') ?? [];
 		if (isset($sent[$name])) {
 			unset($sent[$name]);
-			$this->session->set('lw_sent', $sent ?: null);
+			$this->session->set('pluma_sent', $sent ?: null);
 
 			return '<p class="form-status" id="' . $id . '" role="status">' . H::e($form['success'] ?? 'Thank you. Your message has been sent.') . '</p>';
 		}
 		$state = $this->state[$name] ?? ['values' => [], 'errors' => [], 'status' => ''];
 		$token = bin2hex(random_bytes(32));
-		$tokens = $this->session->get('lw_tokens') ?? [];
+		$tokens = $this->session->get('pluma_tokens') ?? [];
 		$tokens[$token] = time();
-		$this->session->set('lw_tokens', array_slice($tokens, -20, preserve_keys: true));
+		$this->session->set('pluma_tokens', array_slice($tokens, -20, preserve_keys: true));
 
 		$html = '<form class="' . H::e(trim('form ' . ($form['class'] ?? ''))) . '" id="' . $id . '" method="post" action="' . H::url($this->site->href($path)) . '#' . $id . '">'
 			. ($state['status'] === '' ? '' : '<p class="field form-status error" role="alert">' . H::e($state['status']) . '</p>')
-			. '<input type="hidden" name="lw_form" value="' . H::e($name) . '"><input type="hidden" name="lw_token" value="' . $token . '">'
+			. '<input type="hidden" name="pluma_form" value="' . H::e($name) . '"><input type="hidden" name="pluma_token" value="' . $token . '">'
 			. '<input type="text" name="' . self::TRAP . '" tabindex="-1" autocomplete="off" aria-hidden="true" hidden>';
 		foreach ($form['fields'] as $field) {
 			$html .= $this->field($form, $field, "{$id}-{$field['name']}", $state['values'][$field['name']] ?? '', $state['errors'][$field['name']] ?? null);
@@ -146,7 +146,7 @@ final class Forms
 				return 400;
 			}
 		}
-		$name = $post['lw_form'] ?? '';
+		$name = $post['pluma_form'] ?? '';
 		$form = in_array($name, $onPage, true) ? $this->instance($name) : null;
 		if ($form === null || $this->unavailable($form) !== null) {
 			return 400;
@@ -166,11 +166,11 @@ final class Forms
 			return $refuse(429, 'Too many messages in a short time. Please try again later.');
 		}
 		// FRM-3: a token works once, for an hour.
-		$tokens = $this->session->get('lw_tokens') ?? [];
-		$token = $post['lw_token'] ?? '';
+		$tokens = $this->session->get('pluma_tokens') ?? [];
+		$token = $post['pluma_token'] ?? '';
 		$issued = $tokens[$token] ?? null;
 		unset($tokens[$token]);
-		$this->session->set('lw_tokens', $tokens ?: null);
+		$this->session->set('pluma_tokens', $tokens ?: null);
 		if ($issued === null || time() - $issued > 3600) {
 			return $refuse(403, 'This form expired. Please send it again.');
 		}
@@ -237,7 +237,7 @@ final class Forms
 	/** FRM-10: the success message shows after a redirect, so reloading sends nothing. */
 	private function succeeded(string $name): int
 	{
-		$this->session->set('lw_sent', [$name => true] + ($this->session->get('lw_sent') ?? []));
+		$this->session->set('pluma_sent', [$name => true] + ($this->session->get('pluma_sent') ?? []));
 
 		return 303;
 	}

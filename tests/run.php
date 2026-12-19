@@ -274,15 +274,15 @@ $check('and on no other', ! str_contains($get('/')['headers']['Content-Security-
 $tracked = ['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'analytics' => ['google' => 'G-ABC1234567', 'clarity' => 'abcde12345'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']]];
 $put('site.json', json_encode($tracked));
 $r = $get('/sub/');
-$check('analytics script linked', str_contains($r['body'], '<script src="/sub/lw/analytics.js" defer></script>') && ! str_contains($r['body'], 'gtag'));
+$check('analytics script linked', str_contains($r['body'], '<script src="/sub/pluma/analytics.js" defer></script>') && ! str_contains($r['body'], 'gtag'));
 $csp = $r['headers']['Content-Security-Policy'];
 $check('analytics origins allowed', str_contains($csp, "; script-src 'self' https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; connect-src 'self' https://*.google-analytics.com"));
-$js = $get('/sub/lw/analytics.js');
+$js = $get('/sub/pluma/analytics.js');
 $check('analytics script served', $js['status'] === 200 && str_starts_with($js['headers']['Content-Type'], 'text/javascript') && str_contains($js['body'], "gtag/js?id=G-ABC1234567") && str_contains($js['body'], 'clarity.ms/tag/abcde12345'));
 foreach (['http://localhost/x/', 'http://127.0.0.1:8000/', 'http://site.test/'] as $local) {
 	$put('site.json', json_encode(['url' => $local] + $tracked));
 	$r = $get('/');
-	$check("no analytics on {$local}", ! str_contains($r['body'], 'analytics.js') && ! str_contains($r['headers']['Content-Security-Policy'], 'google') && $get('/lw/analytics.js')['status'] === 404);
+	$check("no analytics on {$local}", ! str_contains($r['body'], 'analytics.js') && ! str_contains($r['headers']['Content-Security-Policy'], 'google') && $get('/pluma/analytics.js')['status'] === 404);
 }
 $put('site.json', json_encode(['analytics' => ['google' => "G-1');alert(1)//"]] + $tracked));
 $check('malformed ID ignored', ! str_contains($get('/sub/')['body'], 'analytics.js'));
@@ -309,23 +309,23 @@ $send = static function (string $to, string $subject, string $body, ?string $rep
 $call = static function (string $method, string $uri, array $post = [], string $ip = '1.1.1.1', ?Closure $with = null) use ($dir, $session, $send, $rate): array {
 	return Engine::handle($dir, $method, $uri, null, '2026-12-05', request: ['session' => $session, 'send' => $with ?? $send, 'rateDir' => $rate, 'post' => $post, 'server' => ['REMOTE_ADDR' => $ip]]);
 };
-$token = static fn(array $r): string => preg_match('~name="lw_token" value="([0-9a-f]{64})"~', $r['body'], $m) ? $m[1] : '';
+$token = static fn(array $r): string => preg_match('~name="pluma_token" value="([0-9a-f]{64})"~', $r['body'], $m) ? $m[1] : '';
 $shown = $call('GET', '/sub/contact/');
 $check('form rendered', str_contains($shown['body'], '<form class="form" id="form-contact" method="post" action="/sub/contact/#form-contact">') && $shown['headers']['Cache-Control'] === 'no-store');
 $check('labels, classes and escaping', str_contains($shown['body'], 'Name &lt;x&gt;') && str_contains($shown['body'], 'class="hidden-label"') && str_contains($shown['body'], '<div class="field half">') && str_contains($shown['body'], 'class="form-control"'));
-$good = ['lw_form' => 'contact', 'name' => 'Ann <b>', 'email' => 'ann@example.org', 'topic' => 'sales', 'message' => "Line one\r\nLine two"];
-$r = $call('POST', '/sub/contact/', $good + ['lw_token' => $token($shown)]);
+$good = ['pluma_form' => 'contact', 'name' => 'Ann <b>', 'email' => 'ann@example.org', 'topic' => 'sales', 'message' => "Line one\r\nLine two"];
+$r = $call('POST', '/sub/contact/', $good + ['pluma_token' => $token($shown)]);
 $check('sent and redirected', $r['status'] === 303 && $r['headers']['Location'] === '/sub/contact/' && count($mails) === 1);
 $check('as typed, reply to visitor, quick sends flagged', $mails[0]['to'] === 'to@example.com' && $mails[0]['subject'] === '[possible spam] Hello' && $mails[0]['reply'] === 'ann@example.org' && str_contains($mails[0]['body'], 'Ann <b>') && str_contains($mails[0]['body'], "Topic: Sales & Demo") && str_contains($mails[0]['body'], "Line one\nLine two"));
 $check('success shows once', str_contains($call('GET', '/sub/contact/')['body'], 'role="status"') && str_contains($call('GET', '/sub/contact/')['body'], '<form '));
-$check('token works once', $call('POST', '/sub/contact/', $good + ['lw_token' => $token($shown)], '2.2.2.2')['status'] === 403 && count($mails) === 1);
-$r = $call('POST', '/sub/contact/', ['email' => 'nope', 'name' => '', 'topic' => 'x', 'lw_token' => $token($call('GET', '/sub/contact/'))] + $good, '3.3.3.3');
+$check('token works once', $call('POST', '/sub/contact/', $good + ['pluma_token' => $token($shown)], '2.2.2.2')['status'] === 403 && count($mails) === 1);
+$r = $call('POST', '/sub/contact/', ['email' => 'nope', 'name' => '', 'topic' => 'x', 'pluma_token' => $token($call('GET', '/sub/contact/'))] + $good, '3.3.3.3');
 $check('errors shown and values kept', $r['status'] === 422 && substr_count($r['body'], 'class="field-error"') === 3 && str_contains($r['body'], 'value="nope"') && str_contains($r['body'], 'aria-invalid="true"'));
-$r = $call('POST', '/sub/contact/', ['website_url' => 'x', 'lw_token' => $token($call('GET', '/sub/contact/'))] + $good, '4.4.4.4');
+$r = $call('POST', '/sub/contact/', ['website_url' => 'x', 'pluma_token' => $token($call('GET', '/sub/contact/'))] + $good, '4.4.4.4');
 $check('hidden field filled: nothing sent', $r['status'] === 303 && count($mails) === 1);
 $call('GET', '/sub/contact/');
 $check('array refused', $call('POST', '/sub/contact/', ['name' => ['a']] + $good, '5.5.5.5')['status'] === 400);
-$r = $call('POST', '/sub/contact/', $good + ['lw_token' => $token($call('GET', '/sub/contact/'))], '6.6.6.6', static function (): void { throw new RuntimeException('smtp secret detail'); });
+$r = $call('POST', '/sub/contact/', $good + ['pluma_token' => $token($call('GET', '/sub/contact/'))], '6.6.6.6', static function (): void { throw new RuntimeException('smtp secret detail'); });
 $check('send failure keeps values, hides detail', $r['status'] === 503 && str_contains($r['body'], 'could not be sent') && ! str_contains($r['body'], 'secret detail') && str_contains($r['body'], 'Line one'));
 foreach ([1, 2, 3] as $n) {
 	$call('POST', '/sub/contact/', $good, '7.7.7.7');
@@ -349,8 +349,8 @@ $put('content/kb/index.json', json_encode($items));
 $body = $get('/kb/')['body'];
 $check('a block per topic', substr_count($body, '<section class="topic">') === 2 && str_contains($body, '<h2><a href="/kb/topic/a/">Alpha</a></h2>') && ! str_contains($body, 'class="sidebar"'));
 $check('limited, with a link to the rest', ! str_contains($body, '>Three<') && substr_count($body, 'class="more"') === 1 && str_contains($body, '>View all 3 articles</a>'));
-$check('navigation has a hidden filter', str_contains($get('/kb/one')['body'], 'class="filter" placeholder="Filter articles" aria-label="Filter articles" autocomplete="off" hidden>') && str_contains($get('/kb/one')['body'], 'src="/lw/filter.js"'));
-$check('filter script served, only where needed', $get('/lw/filter.js')['status'] === 200 && ! str_contains($get('/')['body'], 'filter.js'));
+$check('navigation has a hidden filter', str_contains($get('/kb/one')['body'], 'class="filter" placeholder="Filter articles" aria-label="Filter articles" autocomplete="off" hidden>') && str_contains($get('/kb/one')['body'], 'src="/pluma/filter.js"'));
+$check('filter script served, only where needed', $get('/pluma/filter.js')['status'] === 200 && ! str_contains($get('/')['body'], 'filter.js'));
 $check('navigation leads home', str_contains($get('/kb/one')['body'], 'hidden><a class="collection-home" href="/kb/">KB</a>'));
 $items['one'] += ['author' => ['name' => 'Ann <b>'], 'published' => '2026-11-20', 'modified' => '2026-11-24'];
 $items['two'] += ['published' => '2026-11-20', 'modified' => '2026-11-20'];

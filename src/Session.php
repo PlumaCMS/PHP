@@ -41,7 +41,7 @@ class Session
 		}
 		$this->started = true;
 		if (session_status() !== PHP_SESSION_ACTIVE && ! session_start([
-			'name' => 'lw_session', 'cookie_httponly' => true, 'cookie_secure' => $this->secure,
+			'name' => 'pluma_session', 'cookie_httponly' => true, 'cookie_secure' => $this->secure,
 			'cookie_samesite' => 'Lax', 'use_strict_mode' => true, 'use_only_cookies' => true,
 			'cache_limiter' => '',
 		])) {

@@ -7,7 +7,7 @@ namespace PlumaCMS\Engine;
 /** Narrows a docs navigation to the titles that match what is typed (COLLECTION-SPEC.md, COL-13). */
 final class Filter
 {
-	public const PATH = '/lw/filter.js';
+	public const PATH = '/pluma/filter.js';
 
 	public const SCRIPT = <<<'JS'
 (function () {
