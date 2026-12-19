@@ -43,7 +43,19 @@ $check = static function (string $name, bool $ok) use (&$failed): void {
 		echo "FAIL {$name}\n";
 	}
 };
-$get = static fn(string $uri, string $method = 'GET') => Engine::handle($dir, $method, $uri, null, '2026-12-05');
+// Structure checks compare markup without its layout; Format has its own checks.
+$flat = static function (array $response): array {
+	$response['body'] = preg_replace('/(?<=>)\n\t*|\n\t*(?=<)/', '', $response['body']);
+	return $response;
+};
+$get = static fn(string $uri, string $method = 'GET') => $flat(Engine::handle($dir, $method, $uri, null, '2026-12-05'));
+
+$laid = LWCMS\Engine\Format::document('<!doctype html><html><head><title>T</title></head><body><div><ul><li><a>A</a></li><li>B<ul><li>C</li></ul></li></ul><p><b>x</b> <i>y</i></p><pre>  a
+ <b>b</b></pre><div></div></div></body></html>');
+$check('source is laid out', str_contains($laid, "<head>\n\t<title>T</title>\n</head>\n<body>\n\t<div>\n\t\t<ul>\n\t\t\t<li><a>A</a></li>\n"));
+$check('inline spacing untouched', str_contains($laid, '<p><b>x</b> <i>y</i></p>'));
+$check('preformatted text untouched', str_contains($laid, "<pre>  a\n <b>b</b></pre>"));
+$check('empty element stays closed up', str_contains($laid, '<div></div>'));
 
 $home = $get('/sub/');
 $check('home', $home['status'] === 200);
@@ -220,7 +232,7 @@ $put('site.json', json_encode([
 ]));
 $home = $get('/')['body'];
 $check('hero', str_contains($home, '<header class="page-hero"><div class="container"><h1>Big</h1><img src="/sub/assets/h.png"') && substr_count($home, '<h1') === 1 && ! str_contains($home, 'class="banner"'));
-$check('sections are not wrapped', str_contains($home, "</header><!-- c -->\n<section class=\"section\"") && ! str_contains($home, 'with-sidebar'));
+$check('sections are not wrapped', str_contains($home, '</header><!-- c --><section class="section"') && ! str_contains($home, 'with-sidebar'));
 $p = $get('/p/')['body'];
 $check('banner', str_contains($p, '<header class="banner"><div class="container"><p class="meta">Lab</p><h1>P &lt;i&gt;</h1>'));
 $check('loose body is wrapped', str_contains($p, '<section class="section"><div class="container"><p>loose'));

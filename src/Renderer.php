@@ -548,7 +548,7 @@ final class Renderer
 		$scheme = $site->get('colorScheme', []);
 		$initial = in_array($scheme['default'] ?? 'system', ['light', 'dark'], true) ? ' data-theme="' . $scheme['default'] . '"' : '';
 
-		return "<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '"' . $initial . '>'
+		return Format::document("<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '"' . $initial . '>'
 			. "<head>{$head}</head>\n<body class=\"" . $this->bodyClasses($page) . "\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
 			. '<header class="' . H::e(trim('site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . ' ' . ($header['class'] ?? ''))) . '"'
 			. (isset($header['id']) ? ' id="' . H::e($header['id']) . '"' : '') . '><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
@@ -559,7 +559,7 @@ final class Renderer
 			. '<footer class="' . H::e(trim('site-footer ' . ($end['class'] ?? ''))) . '"><div class="container">' . $footer . '</div></footer>'
 			. (isset($end['extra']) ? $this->rewrite($site->fragment($end['extra'])) : '')
 			. (($end['scrollTop'] ?? false) === true ? '<a class="scroll-top" href="#top" aria-label="Back to top"><span aria-hidden="true">&#8593;</span></a>' : '')
-			. '</body></html>' . "\n";
+			. '</body></html>');
 	}
 
 	/** Lets a theme tell collections and layouts apart. */
