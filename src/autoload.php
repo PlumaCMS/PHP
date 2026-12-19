@@ -9,7 +9,7 @@ spl_autoload_register(static function (string $class): void {
 	}
 });
 
-// PHPMailer, for lw-form: copied into a build, or installed beside the engine.
+// PHPMailer, for pluma-form: copied into a build, or installed beside the engine.
 if (is_dir(__DIR__ . '/lib/PHPMailer')) {
 	spl_autoload_register(static function (string $class): void {
 		if (str_starts_with($class, 'PHPMailer\\PHPMailer\\')) {

@@ -83,7 +83,7 @@ final class Renderer
 			'byline' => $this->byline($page),
 		];
 		$html = preg_replace_callback(
-			'~<lw-(title|subtitle|summary|byline)></lw-\1>~',
+			'~<pluma-(title|subtitle|summary|byline)></pluma-\1>~',
 			static fn(array $m) => $values[$m[1]],
 			$this->rewrite($this->site->fragment($source)),
 		);
@@ -440,7 +440,7 @@ final class Renderer
 
 	private function rewrite(string $body): string
 	{
-		$body = str_replace('<lw-year></lw-year>', substr($this->today, 0, 4), $body);
+		$body = str_replace('<pluma-year></pluma-year>', substr($this->today, 0, 4), $body);
 		$base = $this->site->basePath();
 		if ($base !== '') {
 			$body = preg_replace_callback(

@@ -8,10 +8,10 @@ use Closure;
 use PlumaCMS\Engine\Html as H;
 use Throwable;
 
-/** The lw-form component (COMPONENT-SPEC.md): rendering, and handling a submission. */
+/** The pluma-form component (COMPONENT-SPEC.md): rendering, and handling a submission. */
 final class Forms
 {
-	public const ELEMENT = '~<lw-form name="([a-z][a-z0-9-]*)"></lw-form>~';
+	public const ELEMENT = '~<pluma-form name="([a-z][a-z0-9-]*)"></pluma-form>~';
 	public const TURNSTILE = 'https://challenges.cloudflare.com';
 	private const TRAP = 'website_url';
 	private const MAX_REQUEST = 65536;
@@ -20,7 +20,7 @@ final class Forms
 	private array $state = [];
 
 	/**
-	 * @param Closure(string, string, string, ?string): void|null $send   For tests; otherwise LW_MAIL_ settings.
+	 * @param Closure(string, string, string, ?string): void|null $send   For tests; otherwise PLUMA_MAIL_ settings.
 	 * @param Closure(string, string, string): ?bool|null          $verify Turnstile: secret, response, address. Null when unreachable.
 	 */
 	public function __construct(
@@ -52,7 +52,7 @@ final class Forms
 			return $error->getMessage();
 		}
 
-		return isset($form['turnstileSiteKey']) && $this->env->get('LW_TURNSTILE_SECRET') === null ? 'LW_TURNSTILE_SECRET is not set' : null;
+		return isset($form['turnstileSiteKey']) && $this->env->get('PLUMA_TURNSTILE_SECRET') === null ? 'PLUMA_TURNSTILE_SECRET is not set' : null;
 	}
 
 	public function render(string $name, string $path): string
@@ -188,7 +188,7 @@ final class Forms
 		$flags = [];
 		// FRM-6
 		if (isset($form['turnstileSiteKey'])) {
-			$passed = ($this->verify ?? self::turnstile(...))((string) $this->env->get('LW_TURNSTILE_SECRET'), $post['cf-turnstile-response'] ?? '', $address);
+			$passed = ($this->verify ?? self::turnstile(...))((string) $this->env->get('PLUMA_TURNSTILE_SECRET'), $post['cf-turnstile-response'] ?? '', $address);
 			if ($passed === false) {
 				return $refuse(422, 'The check that you are a person failed. Please try again.');
 			}

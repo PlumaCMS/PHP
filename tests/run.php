@@ -113,11 +113,11 @@ foreach ($cases as $case) {
 		$check("env {$case['name']}", ($case['line'] ?? 0) === $error->getCode() && ! str_contains($error->getMessage(), 'nonsense'));
 	}
 }
-$put('.env', "LW_SITE_URL=https://env.example/\n");
+$put('.env', "PLUMA_SITE_URL=https://env.example/\n");
 $check('url from .env', str_contains($get('/sitemap.xml')['body'], '<loc>https://env.example/'));
-putenv('LW_SITE_URL=https://real.example/');
+putenv('PLUMA_SITE_URL=https://real.example/');
 $check('real environment wins', str_contains($get('/sitemap.xml')['body'], '<loc>https://real.example/'));
-putenv('LW_SITE_URL');
+putenv('PLUMA_SITE_URL');
 $put('.env', "broken secretvalue\n");
 $r = $get('/');
 $check('bad .env fails closed', $r['status'] === 500 && ! str_contains($r['body'], 'secretvalue'));
@@ -287,7 +287,7 @@ foreach (['http://localhost/x/', 'http://127.0.0.1:8000/', 'http://site.test/'] 
 $put('site.json', json_encode(['analytics' => ['google' => "G-1');alert(1)//"]] + $tracked));
 $check('malformed ID ignored', ! str_contains($get('/sub/')['body'], 'analytics.js'));
 
-// lw-form
+// pluma-form
 $fields = [
 	['name' => 'name', 'type' => 'text', 'label' => 'Name <x>', 'required' => true, 'width' => 'half'],
 	['name' => 'email', 'type' => 'email', 'label' => 'Email', 'required' => true, 'hideLabel' => true, 'placeholder' => 'Email'],
@@ -297,7 +297,7 @@ $fields = [
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en',
 	'components' => ['form' => ['contact' => ['recipient' => 'to@example.com', 'subject' => 'Hello', 'inputClass' => 'form-control', 'fields' => $fields]]],
 	'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html'], '/contact/' => ['title' => 'C', 'source' => 'content/form.html']]]));
-$put('content/form.html', '<section class="section"><div class="container"><lw-form name="contact"></lw-form></div></section>');
+$put('content/form.html', '<section class="section"><div class="container"><pluma-form name="contact"></pluma-form></div></section>');
 $session = new class extends PlumaCMS\Engine\Session {
 	public array $data = [];
 	public function get(string $key): mixed { return $this->data[$key] ?? null; }
@@ -382,7 +382,7 @@ foreach (['name="robots" content="max-image-preview:large"', 'name="author" cont
 }
 
 // Hero templates, term descriptions, structured data and the site's own 404
-$put('content/hero.html', '<h1><lw-title></lw-title></h1><p class="subtitle"><lw-subtitle></lw-subtitle></p><p class="lead"><lw-summary></lw-summary></p><lw-byline></lw-byline>');
+$put('content/hero.html', '<h1><pluma-title></pluma-title></h1><p class="subtitle"><pluma-subtitle></pluma-subtitle></p><p class="lead"><pluma-summary></pluma-summary></p><pluma-byline></pluma-byline>');
 $put('content/404.html', '<p>Gone fishing</p>');
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'H', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
 	'organization' => ['logo' => '/assets/s.png'], 'social' => [['platform' => 'x', 'url' => 'https://x.example/h']],
@@ -414,7 +414,7 @@ $check('brand and extra', str_contains($r['body'], '<a class="site-brand" href="
 $check('script order', preg_match('#custom\.js" defer></script><script src="https://CDN\.example/a\.js" defer></script><script src="/sub/assets/page\.js" defer#', $r['body']) === 1);
 $check('listed script origin only', str_ends_with($r['headers']['Content-Security-Policy'], "; script-src 'self' https://cdn.example"));
 
-$put('content/end.html', '<button id="up">Up <lw-year></lw-year></button>');
+$put('content/end.html', '<button id="up">Up <pluma-year></pluma-year></button>');
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'navigation' => [['href' => '/#about', 'label' => 'About']], 'header' => ['id' => 'nav', 'class' => 'nav', 'menuClass' => 'nav-links', 'linkClass' => 'nav-link'], 'footerOptions' => ['class' => 'footer', 'extra' => 'content/end.html', 'scrollTop' => true], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']]]));
 $r = $get('/')['body'];
 $check('menu button', str_contains($r, '<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" hidden>') && str_contains($r, '<nav class="site-nav" id="site-nav"'));

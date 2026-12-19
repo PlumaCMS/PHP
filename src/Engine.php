@@ -83,7 +83,7 @@ final class Engine
 				return self::response(405, 'Method not allowed', ['Allow' => 'GET, HEAD']);
 			}
 			$env = Env::load($envFile ?? $siteDir . '/.env');
-			$site = Site::load($siteDir, $urlOverride ?? $env->get('LW_SITE_URL'));
+			$site = Site::load($siteDir, $urlOverride ?? $env->get('PLUMA_SITE_URL'));
 			$today ??= $site->today();
 			$session = $request['session'] ?? new Session(str_starts_with($site->url, 'https://'));
 			$forms = new Forms($site, $env, $session, $request['send'] ?? null, $request['verify'] ?? null, $request['rateDir'] ?? null);
@@ -171,7 +171,7 @@ final class Engine
 	private static function address(array $server, Env $env): string
 	{
 		$address = (string) ($server['REMOTE_ADDR'] ?? '');
-		if ($address !== '' && $address === $env->get('LW_TRUSTED_PROXY') && isset($server['HTTP_X_FORWARDED_FOR'])) {
+		if ($address !== '' && $address === $env->get('PLUMA_TRUSTED_PROXY') && isset($server['HTTP_X_FORWARDED_FOR'])) {
 			$forwarded = explode(',', (string) $server['HTTP_X_FORWARDED_FOR']);
 
 			return trim((string) end($forwarded));

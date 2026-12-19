@@ -24,7 +24,7 @@ bin/serve /path/to/site [port]
 php tests/run.php
 ```
 
-`LW_SITE_URL` overrides `site.url` per environment; `bin/serve` sets it to localhost.
+`PLUMA_SITE_URL` overrides `site.url` per environment; `bin/serve` sets it to localhost.
 The router is for PHP's built-in server only.
 
 ## Run a site under your own web server
@@ -69,7 +69,7 @@ location ~ /\.(?!well-known/) { return 404; }
 
 The Apache setup has been tested; the nginx example has not.
 
-`LW_SITE_URL` overrides `site.url`. Set it in the server environment or in `.env` at the top of the
+`PLUMA_SITE_URL` overrides `site.url`. Set it in the server environment or in `.env` at the top of the
 build output, which rebuilding keeps.
 
 Validate sites with `pluma validate`. The engine expects a valid site and does only the checks
@@ -77,15 +77,15 @@ it needs to stay safe.
 
 ## Forms
 
-A site defines forms in `site.json` and places them with `<lw-form name="..."></lw-form>`
+A site defines forms in `site.json` and places them with `<pluma-form name="..."></pluma-form>`
 (COMPONENT-SPEC.md). Mail settings go in `.env` in the site directory, or at the top of a build:
 
 ```
-LW_MAIL_PROVIDER=smtp
-LW_MAIL_FROM="Site Name <website@example.com>"
-LW_MAIL_HOST=smtp.example.com
-LW_MAIL_USER=...
-LW_MAIL_PASSWORD=...
+PLUMA_MAIL_PROVIDER=smtp
+PLUMA_MAIL_FROM="Site Name <website@example.com>"
+PLUMA_MAIL_HOST=smtp.example.com
+PLUMA_MAIL_USER=...
+PLUMA_MAIL_PASSWORD=...
 ```
 
 Port 587 with STARTTLS is the default. Without these settings a form shows that it is unavailable,

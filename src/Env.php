@@ -17,10 +17,10 @@ final class Env
 	{
 	}
 
-	/** Reads LW_ENV_FILE if it is set, otherwise $file. A missing file is empty. */
+	/** Reads PLUMA_ENV_FILE if it is set, otherwise $file. A missing file is empty. */
 	public static function load(string $file): self
 	{
-		$file = getenv('LW_ENV_FILE') ?: $file;
+		$file = getenv('PLUMA_ENV_FILE') ?: $file;
 		if (! file_exists($file)) {
 			return new self([]);
 		}

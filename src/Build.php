@@ -68,7 +68,7 @@ final class Build
 		copy($engine . '/templates/htaccess', $output . '/public/.htaccess');
 
 		if (in_array(parse_url($site->url, PHP_URL_HOST), ['localhost', '127.0.0.1'], true)) {
-			$messages[] = 'warning: site.url is a local address. Set the public URL, or LW_SITE_URL in ' . $output . '/.env.';
+			$messages[] = 'warning: site.url is a local address. Set the public URL, or PLUMA_SITE_URL in ' . $output . '/.env.';
 		}
 		$messages[] = "built {$output}; point the web server's document root at {$output}/public";
 

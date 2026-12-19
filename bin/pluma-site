@@ -14,6 +14,6 @@ if (! is_file($site . '/public/index.php')) {
 	fwrite(STDERR, "Run this in a site directory with a public/index.php.\n");
 	exit(2);
 }
-putenv('LW_SITE_URL=' . (getenv('LW_SITE_URL') ?: "http://localhost:{$port}/"));
+putenv('PLUMA_SITE_URL=' . (getenv('PLUMA_SITE_URL') ?: "http://localhost:{$port}/"));
 passthru('php -S ' . escapeshellarg("localhost:{$port}") . ' -t ' . escapeshellarg($site . '/public'), $code);
 exit($code);
