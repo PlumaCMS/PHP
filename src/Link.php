@@ -30,7 +30,7 @@ final class Link
 		$files = [
 			"{$public}/index.php" => "<?php\n\n// " . self::MARKER . " for this machine. Do not edit or commit.\n\n"
 				. "declare(strict_types=1);\n\n"
-				. 'require ' . var_export($engine . '/src/autoload.php', true) . ";\n\n"
+				. 'require_once ' . var_export($engine . '/src/autoload.php', true) . ";\n\n"
 				. "\$response = LWCMS\\Engine\\Engine::handle(\n"
 				. "\tdirname(__DIR__),\n"
 				. "\t\$_SERVER['REQUEST_METHOD'] ?? 'GET',\n"

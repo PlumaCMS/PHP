@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 ini_set('display_errors', '0');
 
-require dirname(__DIR__) . '/engine/autoload.php';
+require_once dirname(__DIR__) . '/engine/autoload.php';
 
 $response = LWCMS\Engine\Engine::handle(
 	dirname(__DIR__) . '/site',

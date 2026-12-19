@@ -114,7 +114,8 @@ final class Renderer
 			$content = match ($widget['type']) {
 				'html' => $this->rewrite($this->site->fragment($widget['source'])),
 				'recent' => $this->linkList(array_map(
-					static fn(Page $a) => [$a->path, $a->get('title', '')],
+					// A blog's recent articles are dated; docs are not in date order.
+					fn(Page $a) => [$a->path, $a->get('title', ''), null, $this->site->isDocs($widget['collection']) ? null : $a->get('published')],
 					array_slice(array_values($this->site->articles($widget['collection'], $this->today)), 0, $widget['count'] ?? 5),
 				)),
 				'terms' => $this->linkList($this->usedTerms($widget['collection'], $widget['taxonomy'], $widget['showCounts'] ?? false)),
@@ -145,14 +146,15 @@ final class Renderer
 		return $found;
 	}
 
-	/** @param array<array{0: string, 1: string, 2?: int|null}> $links */
+	/** @param array<array{0: string, 1: string, 2?: int|null, 3?: string|null}> $links */
 	private function linkList(array $links): string
 	{
 		$html = '';
 		foreach ($links as $link) {
 			[$url, $label, $count] = [$link[0], $link[1], $link[2] ?? null];
 			$html .= '<li><a href="' . H::url($this->site->href($url)) . '">' . H::e($label) . '</a>'
-				. ($count === null ? '' : '<span class="count">' . $count . '</span>') . '</li>';
+				. ($count === null ? '' : '<span class="count">' . $count . '</span>')
+				. (isset($link[3]) ? '<span class="meta">' . $this->time($link[3]) . '</span>' : '') . '</li>';
 		}
 
 		return $html === '' ? '' : "<ul>{$html}</ul>";
@@ -224,7 +226,9 @@ final class Renderer
 		$main = '<section class="section"><div class="collection">';
 		foreach (array_slice($articles, ($number - 1) * $size, $size) as $article) {
 			$main .= '<article class="collection-item"><h2><a href="' . H::url($this->site->href($article->path)) . '">'
-				. H::e($article->get('title', '')) . '</a></h2>' . ($docs ? '' : $this->byline($article))
+				. H::e($article->get('title', '')) . '</a></h2>'
+				. ($article->get('subtitle') ? '<p class="subtitle">' . H::e($article->get('subtitle')) . '</p>' : '')
+				. ($docs ? '' : $this->byline($article))
 				. ($article->get('summary') ? '<p>' . H::e($article->get('summary')) . '</p>' : '')
 				. ($docs ? '' : '<p class="more"><a href="' . H::url($this->site->href($article->path)) . '" aria-label="'
 					. H::e($this->label('readMore') . ': ' . $article->get('title', '')) . '">' . H::e($this->label('readMore')) . '</a></p>') . '</article>';
@@ -438,18 +442,35 @@ final class Renderer
 		$image = $page->get('image') ?? $site->get('image');
 		$article = in_array($page->type(), ['Article', 'BlogPosting'], true);
 
+		$title1 = $page->get('title', '');
+		$author = $page->get('author') ?? $site->get('author');
+		$indexed = $page->get('index', true);
+
 		$head = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
 			. '<title>' . H::e($title) . '</title>' . $this->meta('name', 'description', $description)
-			. ($page->get('index', true) ? '' : $this->meta('name', 'robots', 'noindex'))
+			. $this->meta('name', 'robots', $indexed ? 'max-image-preview:large' : 'noindex')
+			. (isset($author['name']) ? $this->meta('name', 'author', $author['name']) : '')
 			. ($canonical ? '<link rel="canonical" href="' . H::url($url) . '">' . $this->meta('property', 'og:url', $url) : '')
-			. $this->meta('property', 'og:title', $page->get('title', ''))
+			. $this->meta('property', 'og:title', $title1)
 			. $this->meta('property', 'og:description', $description)
 			. $this->meta('property', 'og:site_name', $name)
+			. $this->locale($page->get('language') ?? $site->get('language', 'en'))
 			. $this->meta('property', 'og:type', $article ? 'article' : 'website')
-			. $this->meta('name', 'twitter:card', $image ? 'summary_large_image' : 'summary');
+			. $this->meta('name', 'twitter:card', $image ? 'summary_large_image' : 'summary')
+			. $this->meta('name', 'twitter:title', $title1)
+			. $this->meta('name', 'twitter:description', $description);
 		if ($image) {
-			$head .= $this->meta('property', 'og:image', $site->absolute($image['src']))
-				. $this->meta('property', 'og:image:alt', $image['alt'] ?? '');
+			$head .= $this->shareImage($image);
+		}
+		if ($article) {
+			foreach (['article:published_time' => $page->get('published'), 'article:modified_time' => $page->get('modified')] as $key => $date) {
+				$head .= $date ? $this->meta('property', $key, $date) : '';
+			}
+			foreach ($this->termsOf($page) as $terms) {
+				foreach ($terms as $term) {
+					$head .= $this->meta('property', 'article:tag', $term);
+				}
+			}
 		}
 		foreach (['prev' => $number - 1, 'next' => $number + 1] as $rel => $other) {
 			if ($other >= 1 && $other <= $neighbors) {
@@ -484,7 +505,7 @@ final class Renderer
 				'dateModified' => $page->get('modified'), 'url' => $url,
 				'keywords' => implode(', ', array_merge([], ...array_values(array_map('array_values', $this->termsOf($page))))),
 				'image' => $image ? $site->absolute($image['src']) : null,
-				'author' => ($author = $page->get('author') ?? $site->get('author')) ? ['@type' => 'Person'] + $author : null,
+				'author' => $author ? ['@type' => 'Person'] + $author : null,
 			]);
 			$head .= '<script type="application/ld+json">'
 				. json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
@@ -552,6 +573,34 @@ final class Renderer
 		$id = $page->collection ?? $page->parent;
 
 		return $id === null ? '' : ' data-collection="' . H::e((string) $id) . '" data-layout="' . ($this->site->isDocs($id) ? 'docs' : 'blog') . '"';
+	}
+
+	/** Open Graph wants language_REGION, so a language without a region has no locale. */
+	private function locale(string $language): string
+	{
+		return preg_match('/^([a-z]{2,3})-([A-Z]{2})$/', $language, $m) ? $this->meta('property', 'og:locale', $m[1] . '_' . $m[2]) : '';
+	}
+
+	/** @param array{src: string, alt?: string} $image */
+	private function shareImage(array $image): string
+	{
+		$url = $this->site->absolute($image['src']);
+		$alt = $image['alt'] ?? '';
+		$html = $this->meta('property', 'og:image', $url) . $this->meta('name', 'twitter:image', $url);
+		if ($alt !== '') {
+			$html .= $this->meta('property', 'og:image:alt', $alt) . $this->meta('name', 'twitter:image:alt', $alt);
+		}
+		// Size and type are read from the file itself; remote images are not fetched.
+		$file = str_starts_with($image['src'], '/assets/') && ! str_contains($image['src'], '..')
+			? $this->site->root . '/public' . $image['src'] : '';
+		$size = $file !== '' && is_file($file) ? @getimagesize($file) : false;
+		if ($size !== false) {
+			$html .= $this->meta('property', 'og:image:width', (string) $size[0])
+				. $this->meta('property', 'og:image:height', (string) $size[1])
+				. $this->meta('property', 'og:image:type', $size['mime']);
+		}
+
+		return $html;
 	}
 
 	private function meta(string $kind, string $key, string $value): string

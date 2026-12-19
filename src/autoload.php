@@ -5,7 +5,7 @@ declare(strict_types=1);
 spl_autoload_register(static function (string $class): void {
 	$prefix = 'LWCMS\\Engine\\';
 	if (str_starts_with($class, $prefix)) {
-		require __DIR__ . '/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+		require_once __DIR__ . '/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
 	}
 });
 
@@ -13,7 +13,7 @@ spl_autoload_register(static function (string $class): void {
 if (is_dir(__DIR__ . '/lib/PHPMailer')) {
 	spl_autoload_register(static function (string $class): void {
 		if (str_starts_with($class, 'PHPMailer\\PHPMailer\\')) {
-			require __DIR__ . '/lib/PHPMailer/' . substr($class, strlen('PHPMailer\\PHPMailer\\')) . '.php';
+			require_once __DIR__ . '/lib/PHPMailer/' . substr($class, strlen('PHPMailer\\PHPMailer\\')) . '.php';
 		}
 	});
 } elseif (is_file(__DIR__ . '/../vendor/autoload.php')) {

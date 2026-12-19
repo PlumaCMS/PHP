@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require dirname(__DIR__) . '/src/autoload.php';
+require_once dirname(__DIR__) . '/src/autoload.php';
 
 use LWCMS\Engine\Engine;
 
@@ -224,7 +224,7 @@ $check('sections are not wrapped', str_contains($home, "</header><!-- c -->\n<se
 $p = $get('/p/')['body'];
 $check('banner', str_contains($p, '<header class="banner"><div class="container"><p class="meta">Lab</p><h1>P &lt;i&gt;</h1>'));
 $check('loose body is wrapped', str_contains($p, '<section class="section"><div class="container"><p>loose'));
-$check('recent widget', str_contains($p, '<ul><li><a href="/sub/blog/two">Two</a></li></ul>'));
+$check('recent widget', str_contains($p, '<ul><li><a href="/sub/blog/two">Two</a><span class="meta"><time datetime='));
 $check('terms widget', str_contains($p, 'href="/sub/blog/tag/git/">Git</a>') && ! str_contains($p, 'Unused'));
 $check('footer widget everywhere', str_contains($home, '<h2>About &lt;x&gt;</h2><p><a href="/sub/blog/">w</a>') && str_contains($get('/nope')['body'], 'class="widget html"'));
 foreach (['/blog/', '/blog/tag/git/'] as $uri) {
@@ -347,6 +347,27 @@ $one = $get('/kb/one')['body'];
 $check('docs byline: date, author, updated', str_contains($one, '<time datetime="2026-11-20">') && str_contains($one, '<span class="author">Ann &lt;b&gt;</span>') && str_contains($one, '<span class="updated">Updated <time datetime="2026-11-24">'));
 $check('same day is not an update', ! str_contains($get('/kb/two')['body'], 'class="updated"'));
 $check('articles keep the navigation', str_contains($get('/kb/one')['body'], 'class="sidebar"'));
+
+// Listing subtitles and recent dates
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'B', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'widgets' => ['side' => [['type' => 'recent', 'collection' => 'blog']]],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'areas' => [['area' => 'side']]]],
+	'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html']]]));
+$put('content/blog/index.json', json_encode(['a' => ['title' => 'A', 'subtitle' => 'Sub <i>', 'published' => '2026-11-20', 'source' => 'a.html']]));
+$put('content/blog/a.html', '<p>x</p>');
+$body = $get('/blog/')['body'];
+$check('listing subtitle', str_contains($body, '</a></h2><p class="subtitle">Sub &lt;i&gt;</p><p class="meta">'));
+$check('recent article dated', str_contains($body, '<a href="/blog/a">A</a><span class="meta"><time datetime="2026-11-20">November 20, 2026</time></span>'));
+
+// Head metadata
+$put('public/assets/s.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+$put('content/blog/index.json', json_encode(['a' => ['title' => 'A', 'published' => '2026-11-20', 'modified' => '2026-11-24', 'author' => ['name' => 'Jo'], 'image' => ['src' => '/assets/s.png', 'alt' => 'Pic'], 'source' => 'a.html']]));
+$head = $get('/blog/a')['body'];
+foreach (['name="robots" content="max-image-preview:large"', 'name="author" content="Jo"', 'name="twitter:title" content="A"',
+	'property="og:image:width" content="1"', 'property="og:image:type" content="image/png"', 'name="twitter:image:alt" content="Pic"',
+	'property="article:published_time" content="2026-11-20"', 'property="article:modified_time" content="2026-11-24"'] as $tag) {
+	$check('head ' . $tag, str_contains($head, '<meta ' . $tag . '>'));
+}
 
 $check('header scrolls by default', str_contains($get('/')['body'], '<header class="site-header">'));
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'header' => ['fixed' => true, 'brand' => 'content/brand.html', 'extra' => 'content/extra.html'], 'scripts' => ['/assets/js/custom.js', 'https://CDN.example/a.js'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html', 'scripts' => ['/assets/page.js']]]]));

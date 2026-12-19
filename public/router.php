@@ -4,7 +4,7 @@
 
 declare(strict_types=1);
 
-require dirname(__DIR__) . '/src/autoload.php';
+require_once dirname(__DIR__) . '/src/autoload.php';
 
 $site = getenv('LW_SITE');
 $uri = $_SERVER['REQUEST_URI'];
