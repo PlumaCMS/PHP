@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 final class Page
 {

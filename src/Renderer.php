@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
-use LWCMS\Engine\Html as H;
+use PlumaCMS\Engine\Html as H;
 
 /** Renders the standard layout, using the classes in CLASS-SPEC. */
 final class Renderer

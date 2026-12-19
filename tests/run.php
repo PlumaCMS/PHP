@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/src/autoload.php';
 
-use LWCMS\Engine\Engine;
+use PlumaCMS\Engine\Engine;
 
 set_error_handler(static fn(int $n, string $m, string $f, int $l) => throw new ErrorException($m, 0, $n, $f, $l));
 ini_set('error_log', '/dev/null');
 
-$dir = sys_get_temp_dir() . '/lwcms-test-' . bin2hex(random_bytes(6));
+$dir = sys_get_temp_dir() . '/pluma-test-' . bin2hex(random_bytes(6));
 $put = static function (string $name, string $data) use ($dir): void {
 	$parent = dirname("{$dir}/{$name}");
 	if (! is_dir($parent)) {
@@ -50,7 +50,7 @@ $flat = static function (array $response): array {
 };
 $get = static fn(string $uri, string $method = 'GET') => $flat(Engine::handle($dir, $method, $uri, null, '2026-12-05'));
 
-$laid = LWCMS\Engine\Format::document('<!doctype html><html><head><title>T</title></head><body><div><ul><li><a>A</a></li><li>B<ul><li>C</li></ul></li></ul><p><b>x</b> <i>y</i></p><pre>  a
+$laid = PlumaCMS\Engine\Format::document('<!doctype html><html><head><title>T</title></head><body><div><ul><li><a>A</a></li><li>B<ul><li>C</li></ul></li></ul><p><b>x</b> <i>y</i></p><pre>  a
  <b>b</b></pre><div></div></div></body></html>');
 $check('source is laid out', str_contains($laid, "<head>\n\t<title>T</title>\n</head>\n<body>\n\t<div>\n\t\t<ul>\n\t\t\t<li><a>A</a></li>\n"));
 $check('inline spacing untouched', str_contains($laid, '<p><b>x</b> <i>y</i></p>'));
@@ -89,7 +89,7 @@ foreach (['/blog/?page=3', '/blog/page/3/', '/blog/page/0/', '/blog/?page=0', '/
 }
 $leak = $get('/leak/');
 $check('body outside content refused', $leak['status'] === 500 && ! str_contains($leak['body'], 'SECRET') && ! str_contains($leak['body'], $dir));
-$loaded = LWCMS\Engine\Site::load($dir);
+$loaded = PlumaCMS\Engine\Site::load($dir);
 $check('site time zone', $loaded->today(new DateTimeImmutable('2026-12-05 03:00 UTC')) === '2026-12-04');
 $term = $get('/sub/blog/tag/dev-ops/');
 $check('term page', $term['status'] === 200 && str_contains($term['body'], 'Old &lt;') && ! str_contains($term['body'], '>New</a>') && str_contains($term['body'], '<h1>Dev &lt;Ops&gt;</h1>'));
@@ -104,10 +104,10 @@ foreach (['/blog/?tag=dev-ops', '/blog/index.php?tag=Dev%20%3COps%3E', '/blog/ta
 $map = $get('/sitemap.xml')['body'];
 $check('term in sitemap', str_contains($map, '<loc>https://example.com/sub/blog/tag/dev-ops/</loc>') && ! preg_match('#tag/(empty|future)#', $map));
 
-$cases = json_decode((string) file_get_contents((getenv('LW_SPEC') ?: dirname(__DIR__, 2) . '/LWCMS') . '/conformance/env.json'), true, flags: JSON_THROW_ON_ERROR);
+$cases = json_decode((string) file_get_contents((getenv('PLUMA_SPEC') ?: dirname(__DIR__, 2) . '/PlumaSpec') . '/conformance/env.json'), true, flags: JSON_THROW_ON_ERROR);
 foreach ($cases as $case) {
 	try {
-		$got = LWCMS\Engine\Env::parse($case['input']);
+		$got = PlumaCMS\Engine\Env::parse($case['input']);
 		$check("env {$case['name']}", ($case['values'] ?? null) === $got);
 	} catch (RuntimeException $error) {
 		$check("env {$case['name']}", ($case['line'] ?? 0) === $error->getCode() && ! str_contains($error->getMessage(), 'nonsense'));
@@ -145,30 +145,30 @@ mkdir("{$dir}/public/assets", 0o755, true);
 $put('public/assets/a.txt', 'a');
 $put('public/assets/shell.php', '<?php');
 $put('public/.env', 'x');
-LWCMS\Engine\Build::run($dir, $out);
-LWCMS\Engine\Build::run($dir, $out);
+PlumaCMS\Engine\Build::run($dir, $out);
+PlumaCMS\Engine\Build::run($dir, $out);
 $check('build layout', is_file("{$out}/public/index.php") && is_file("{$out}/engine/Engine.php") && is_file("{$out}/site/site.json") && is_file("{$out}/public/assets/a.txt"));
 $check('build skips code and hidden files', ! file_exists("{$out}/public/assets/shell.php") && ! file_exists("{$out}/public/.env"));
 foreach ([$dir, "{$dir}/out", dirname($dir)] as $bad) {
 	try {
-		LWCMS\Engine\Build::run($dir, $bad);
+		PlumaCMS\Engine\Build::run($dir, $bad);
 		$check("build refuses {$bad}", false);
 	} catch (RuntimeException) {
 	}
 }
 exec('rm -rf ' . escapeshellarg($out));
 
-LWCMS\Engine\Link::run($dir, 'http://localhost/x/public');
-LWCMS\Engine\Link::run($dir, 'http://localhost/x/public');
+PlumaCMS\Engine\Link::run($dir, 'http://localhost/x/public');
+PlumaCMS\Engine\Link::run($dir, 'http://localhost/x/public');
 $check('entry point', str_contains((string) file_get_contents("{$dir}/public/index.php"), "'http://localhost/x/public/'") && is_file("{$dir}/public/.htaccess"));
 exec(PHP_BINARY . ' -l ' . escapeshellarg("{$dir}/public/index.php"), $lint, $code);
 $check('entry point parses', $code === 0);
 $put('public/index.php', '<?php // mine');
-$messages = LWCMS\Engine\Link::run($dir, 'http://localhost/');
+$messages = PlumaCMS\Engine\Link::run($dir, 'http://localhost/');
 $check('keeps the site\'s own entry point', file_get_contents("{$dir}/public/index.php") === '<?php // mine' && str_contains($messages[0], 'own entry point'));
 $put('public/.htaccess', 'mine');
 try {
-	LWCMS\Engine\Link::run($dir, 'http://localhost/');
+	PlumaCMS\Engine\Link::run($dir, 'http://localhost/');
 	$check('keeps a hand-written .htaccess', false);
 } catch (RuntimeException) {
 }
@@ -251,7 +251,7 @@ $check('terms widget marked', str_contains($get('/p/')['body'], '<div class="wid
 $check('back link', str_contains($one, '<p class="back"><a href="/sub/blog/">Back to Blog</a></p>'));
 $check('read more', str_contains($get('/blog/')['body'], '<p class="more"><a href="/sub/blog/two" aria-label="Read more: Two">Read more</a></p>'));
 foreach (['<section></section>' => true, " <!-- <p> --> <SECTION>x</SECTION>\n" => true, 'a<section></section>' => false, '<section></section><p></p>' => false, '<sections></sections>' => false, '' => false] as $html => $want) {
-	$check("sectioned {$html}", LWCMS\Engine\Renderer::sectioned((string) $html) === $want);
+	$check("sectioned {$html}", PlumaCMS\Engine\Renderer::sectioned((string) $html) === $want);
 }
 
 $put('site.json', json_encode([
@@ -298,7 +298,7 @@ $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'descripti
 	'components' => ['form' => ['contact' => ['recipient' => 'to@example.com', 'subject' => 'Hello', 'inputClass' => 'form-control', 'fields' => $fields]]],
 	'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html'], '/contact/' => ['title' => 'C', 'source' => 'content/form.html']]]));
 $put('content/form.html', '<section class="section"><div class="container"><lw-form name="contact"></lw-form></div></section>');
-$session = new class extends LWCMS\Engine\Session {
+$session = new class extends PlumaCMS\Engine\Session {
 	public array $data = [];
 	public function get(string $key): mixed { return $this->data[$key] ?? null; }
 	public function set(string $key, mixed $value): void { $this->data[$key] = $value; }
@@ -447,11 +447,11 @@ $check('current marked', str_contains($get('/blog/page/5/')['body'], '<a aria-cu
 $check('labels', str_contains($get('/blog/page/5/')['body'], 'rel="next" href="/blog/page/6/">Siguiente</a>') && str_contains($get('/blog/')['body'], 'aria-label="Leer más: Post 9">Leer más</a>') && str_contains($get('/blog/p1')['body'], '>Volver a Blog</a>'));
 $check('sitemap lists only the first page', ! str_contains($get('/sitemap.xml')['body'], '/page/'));
 
-$entry = sys_get_temp_dir() . '/lwcms-entry-' . bin2hex(random_bytes(6));
+$entry = sys_get_temp_dir() . '/pluma-entry-' . bin2hex(random_bytes(6));
 mkdir("{$entry}/content", 0o755, true);
 file_put_contents("{$entry}/content/h.html", '<p>hi</p>');
 file_put_contents("{$entry}/site.json", json_encode(['specVersion' => '0.1', 'name' => 'E', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en', 'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html']]]));
-$r = LWCMS\Engine\Entry::respond($entry, ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+$r = PlumaCMS\Engine\Entry::respond($entry, ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 $check('entry helper', $r['status'] === 200 && str_contains($r['body'], '<p>hi</p>'));
 unlink("{$entry}/content/h.html");
 unlink("{$entry}/site.json");

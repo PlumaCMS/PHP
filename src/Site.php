@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
 
-/** A site loaded from site.json and its collection indexes. Run `lw validate` for full checks. */
+/** A site loaded from site.json and its collection indexes. Run `pluma validate` for full checks. */
 final class Site
 {
 	public const SPEC = '0.1';

@@ -11,7 +11,7 @@ try {
 	if ($argc !== 3) {
 		throw new RuntimeException('Usage: bin/build <site directory> <output directory>');
 	}
-	foreach (LWCMS\Engine\Build::run($argv[1], $argv[2]) as $line) {
+	foreach (PlumaCMS\Engine\Build::run($argv[1], $argv[2]) as $line) {
 		echo $line, "\n";
 	}
 } catch (Throwable $error) {

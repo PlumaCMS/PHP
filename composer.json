@@ -1,5 +1,5 @@
 {
-  "name": "lwcms/engine-php",
+  "name": "plumacms/engine-php",
   "description": "PHP reference engine for Pluma CMS",
   "type": "library",
   "license": "proprietary",
@@ -12,11 +12,11 @@
   },
   "autoload": {
     "psr-4": {
-      "LWCMS\\Engine\\": "src/"
+      "PlumaCMS\\Engine\\": "src/"
     }
   },
   "bin": [
-    "bin/lw-site"
+    "bin/pluma-site"
   ],
   "scripts": {
     "test": "php tests/run.php"

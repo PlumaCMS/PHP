@@ -1,20 +1,20 @@
-# LWCMS PHP Engine
+# Pluma CMS PHP Engine
 
 Part of Pluma CMS. The specification, quick start and roadmap are in
-[lwcms-spec](https://github.com/DevShedLabs/lwcms-spec).
+[spec](https://github.com/PlumaCMS/spec).
 
 PHP engine for the Pluma CMS specification, version 0.1. No dependencies. PHP 8.3 or later.
 
-## With the lw tool
+## With the pluma tool
 
-`lw engine add /path/to/LWCMS-PHP` once, then `lw serve`, `lw link` and `lw build` run the
+`pluma engine add /path/to/PlumaPHP` once, then `pluma serve`, `pluma link` and `pluma build` run the
 scripts below.
 
 ## As a Composer package
 
 A site names the engine in its `composer.json` and loads it through `vendor/autoload.php`;
-`lw create site --engine php` writes both. Update the engine with `composer update lwcms/engine-php`.
-Commit `composer.json` and `composer.lock`, never `vendor/`. `vendor/bin/lw-site [port]` previews the
+`pluma create site --engine php` writes both. Update the engine with `composer update plumacms/engine-php`.
+Commit `composer.json` and `composer.lock`, never `vendor/`. `vendor/bin/pluma-site [port]` previews the
 site from its own directory. The package is fetched from the git repository until it is on Packagist.
 
 ## Local preview
@@ -38,14 +38,14 @@ changes show immediately. The two files hold this machine's paths: do not commit
 (`bin/build` replaces them). Apache needs `mod_rewrite` and `AllowOverride All`. Use this for
 development only, since a web root above `public/` also exposes `site.json` and `content/`.
 
-A site made by `lw create site --engine php` or `lw migrate` has a root `.htaccess` that refuses
+A site made by `pluma create site --engine php` or `pluma migrate` has a root `.htaccess` that refuses
 everything outside `public/`, so `.env`, `site.json` and `vendor/` stay private if Apache's web root
 is higher up. Other web servers ignore that file: point their document root at `public/`.
 
 ## Production
 
 ```bash
-lw validate /path/to/site
+pluma validate /path/to/site
 bin/build /path/to/site /path/to/output
 ```
 
@@ -72,7 +72,7 @@ The Apache setup has been tested; the nginx example has not.
 `LW_SITE_URL` overrides `site.url`. Set it in the server environment or in `.env` at the top of the
 build output, which rebuilding keeps.
 
-Validate sites with `lw validate`. The engine expects a valid site and does only the checks
+Validate sites with `pluma validate`. The engine expects a valid site and does only the checks
 it needs to stay safe.
 
 ## Forms
@@ -99,4 +99,4 @@ Pages, collection listings with pagination, articles, 404, draft and future-date
 
 ## Not yet
 
-See `ROADMAP.md` in the LWCMS specification project.
+See `ROADMAP.md` in the PlumaSpec specification project.

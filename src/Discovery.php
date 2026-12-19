@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 /** The live sitemap.xml and robots.txt. The rules are in SEO-SPEC and ROUTING-SPEC. */
 final class Discovery

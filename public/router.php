@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/src/autoload.php';
 
-$site = getenv('LW_SITE');
+$site = getenv('PLUMA_SITE');
 $uri = $_SERVER['REQUEST_URI'];
 $path = rawurldecode((string) parse_url($uri, PHP_URL_PATH));
 
@@ -23,7 +23,7 @@ if ($file !== false && str_starts_with($file, $public . '/') && is_file($file)) 
 	return true;
 }
 
-$response = LWCMS\Engine\Engine::handle($site, $_SERVER['REQUEST_METHOD'], $uri);
+$response = PlumaCMS\Engine\Engine::handle($site, $_SERVER['REQUEST_METHOD'], $uri);
 http_response_code($response['status']);
 foreach ($response['headers'] as $name => $value) {
 	header("{$name}: {$value}");

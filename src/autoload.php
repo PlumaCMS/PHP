@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 spl_autoload_register(static function (string $class): void {
-	$prefix = 'LWCMS\\Engine\\';
+	$prefix = 'PlumaCMS\\Engine\\';
 	if (str_starts_with($class, $prefix)) {
 		require_once __DIR__ . '/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
 	}

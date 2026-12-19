@@ -2,7 +2,7 @@
 <?php
 
 /**
- * Serves a site that has installed this engine with Composer: vendor/bin/lw-site [port]
+ * Serves a site that has installed this engine with Composer: vendor/bin/pluma-site [port]
  * Run from the site's directory. For previews only; use a real web server in production.
  */
 

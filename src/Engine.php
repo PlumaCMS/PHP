@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 use Throwable;
 
@@ -152,7 +152,7 @@ final class Engine
 			}
 		} catch (Throwable $error) {
 			// ERR-1: details go to the log, never to the visitor.
-			error_log('LWCMS: ' . $error);
+			error_log('Pluma CMS: ' . $error);
 			$response = self::response(500, 'Something went wrong.');
 		}
 		return self::finish($method, $response);

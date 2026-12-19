@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 /**
  * Lays out a finished document so its source can be read.

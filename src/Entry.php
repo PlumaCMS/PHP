@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 /**
  * The front controller of a site, in one call. A site's public/index.php loads the engine
  * through Composer and hands over its own directory (ENGINE-SPEC.md, DST-2):
  *
  *     require dirname(__DIR__) . '/vendor/autoload.php';
- *     LWCMS\Engine\Entry::run(dirname(__DIR__));
+ *     PlumaCMS\Engine\Entry::run(dirname(__DIR__));
  */
 final class Entry
 {

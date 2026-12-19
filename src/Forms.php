@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 use Closure;
-use LWCMS\Engine\Html as H;
+use PlumaCMS\Engine\Html as H;
 use Throwable;
 
 /** The lw-form component (COMPONENT-SPEC.md): rendering, and handling a submission. */
@@ -63,7 +63,7 @@ final class Forms
 		}
 		$id = "form-{$name}";
 		if (($why = $this->unavailable($form)) !== null) {
-			error_log("LWCMS: form {$name} is unavailable: {$why}");
+			error_log("Pluma CMS: form {$name} is unavailable: {$why}");
 
 			return '<p class="form-status error" id="' . $id . '">This form is not available right now.</p>';
 		}
@@ -176,7 +176,7 @@ final class Forms
 		}
 		// FRM-4
 		if (($post[self::TRAP] ?? '') !== '') {
-			error_log("LWCMS: form {$name}: dropped a submission that filled the hidden field");
+			error_log("Pluma CMS: form {$name}: dropped a submission that filled the hidden field");
 
 			return $this->succeeded($name);
 		}
@@ -226,7 +226,7 @@ final class Forms
 			$this->send ??= Mailer::from($this->env)->send(...);
 			($this->send)($form['recipient'], $subject, $body, $replyTo);
 		} catch (Throwable $error) {
-			error_log("LWCMS: form {$name} could not send: {$error->getMessage()}");
+			error_log("Pluma CMS: form {$name} could not send: {$error->getMessage()}");
 
 			return $refuse(503, 'Your message could not be sent. Please try again later.');
 		}
@@ -273,10 +273,10 @@ final class Forms
 	/** Three submissions in ten minutes for each address, counted under a lock. */
 	private function withinLimit(string $address): bool
 	{
-		$dir = $this->rateDir ?? sys_get_temp_dir() . '/lwcms-rate-' . substr(hash('sha256', $this->site->root), 0, 16);
+		$dir = $this->rateDir ?? sys_get_temp_dir() . '/pluma-rate-' . substr(hash('sha256', $this->site->root), 0, 16);
 		$handle = (is_dir($dir) || @mkdir($dir, 0o700)) ? @fopen($dir . '/' . hash('sha256', $address), 'c+') : false;
 		if ($handle === false || ! flock($handle, LOCK_EX)) {
-			error_log("LWCMS: cannot count submissions in {$dir}; refusing them");
+			error_log("Pluma CMS: cannot count submissions in {$dir}; refusing them");
 
 			return false;
 		}

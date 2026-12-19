@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 /**
  * What a visitor's forms need to remember. Only pages with a form start a session, so

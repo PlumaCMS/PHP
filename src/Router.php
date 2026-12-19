@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 /** Redirects from ROUTING-SPEC and TAXONOMY-SPEC. Targets come from the site, never from the request. */
 final class Router

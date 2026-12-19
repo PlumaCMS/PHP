@@ -8,7 +8,7 @@ ini_set('display_errors', '0');
 
 require_once dirname(__DIR__) . '/engine/autoload.php';
 
-$response = LWCMS\Engine\Engine::handle(
+$response = PlumaCMS\Engine\Engine::handle(
 	dirname(__DIR__) . '/site',
 	$_SERVER['REQUEST_METHOD'] ?? 'GET',
 	$_SERVER['REQUEST_URI'] ?? '/',

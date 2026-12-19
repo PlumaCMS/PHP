@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 /** Narrows a docs navigation to the titles that match what is typed (COLLECTION-SPEC.md, COL-13). */
 final class Filter

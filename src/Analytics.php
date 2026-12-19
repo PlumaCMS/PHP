@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LWCMS\Engine;
+namespace PlumaCMS\Engine;
 
 /** Starts the analytics services a site names (CONTENT-SPEC.md, ANA-1 to ANA-4). */
 final class Analytics
