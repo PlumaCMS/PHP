@@ -34,7 +34,7 @@ final class Renderer
 		$dated = $page->type() === 'BlogPosting' || $page->type() === 'Article';
 		$banner = $page->get('banner', []);
 		$header = $page->get('hero') !== null
-			? '<header class="page-hero">' . $this->rewrite($this->site->fragment($page->get('hero'))) . '</header>'
+			? $this->hero($page->get('hero'), $page)
 			: $this->banner(
 				$banner['title'] ?? $page->get('title', ''),
 				isset($banner['label']) ? '<p class="meta">' . H::e($banner['label']) . '</p>' : '',
@@ -55,18 +55,40 @@ final class Renderer
 	{
 		$docs = $this->site->isDocs($page->parent);
 		$collection = $this->site->collections()[$page->parent];
-		$content = '<header class="article-header"><h1>' . H::e($page->get('title', '')) . '</h1>'
+		// A hero, the article's own or its collection's, takes the place of the article header.
+		$template = $page->get('hero') ?? $collection['articleHero'] ?? null;
+		$hero = $template === null ? '' : $this->hero($template, $page);
+		$content = ($template !== null ? '' : '<header class="article-header"><h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
 			. $this->byline($page)
-			. '</header><div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
+			. '</header>') . '<div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
 			. ($docs ? $this->pager($page) : '<p class="back"><a href="' . H::url($this->site->href($collection['path'])) . '">'
 				. H::e($this->label('back', ['{collection}' => $collection['title']])) . '</a></p>');
 		$after = $this->below($page->parent, 'single');
 		if (! $docs && $this->placed($page->parent, 'single', 'side') === '') {
-			return '<article class="article"><div class="container">' . $content . '</div></article>' . $after;
+			return $hero . '<article class="article"><div class="container">' . $content . '</div></article>' . $after;
 		}
 
-		return $this->beside($page->parent, $page, '<article class="article">' . $content . '</article>', 'single') . $after;
+		return $hero . $this->beside($page->parent, $page, '<article class="article">' . $content . '</article>', 'single') . $after;
+	}
+
+	/** A hero fragment, with the values of the page that shows it (HERO-4). */
+	private function hero(string $source, Page $page): string
+	{
+		$banner = $page->get('banner', []);
+		$values = [
+			'title' => H::e($banner['title'] ?? $page->get('title', '')),
+			'subtitle' => H::e($banner['subtitle'] ?? $page->get('subtitle') ?? ''),
+			'summary' => H::e($page->get('summary') ?? $page->get('description') ?? ''),
+			'byline' => $this->byline($page),
+		];
+		$html = preg_replace_callback(
+			'~<lw-(title|subtitle|summary|byline)></lw-\1>~',
+			static fn(array $m) => $values[$m[1]],
+			$this->rewrite($this->site->fragment($source)),
+		);
+
+		return '<header class="page-hero">' . $html . '</header>';
 	}
 
 	/** Puts a collection's content next to its docs navigation, its widgets, or both. */
@@ -189,7 +211,12 @@ final class Renderer
 
 	public function notFound(): string
 	{
-		$page = new Page('/404', ['title' => 'Page not found', 'index' => false], '.', 'WebPage');
+		$own = $this->site->get('notFound');
+		$page = new Page('/404', ['index' => false] + ($own ?? ['title' => 'Page not found']), '.', 'WebPage');
+		$this->path = $page->path;
+		if ($own !== null) {
+			return $this->document($page, $this->plainPage($page), canonical: false);
+		}
 		$main = $this->banner('Page not found')
 			. '<section class="section"><div class="container"><p>The page you asked for does not exist or has moved.</p>'
 			. '<p><a href="' . H::url($this->site->href('/')) . '">Go to the home page</a></p></div></section>';
@@ -259,6 +286,7 @@ final class Renderer
 			$url = $term === '' ? '' : $this->site->href($this->site->termUrl($collection, $settings['groupBy'], $term));
 			$shown = $term === '' ? $articles : array_slice($articles, 0, $settings['perTopic'] ?? 5);
 			$html .= '<section class="topic">' . ($term === '' ? '' : '<h2><a href="' . H::url($url) . '">' . H::e($label) . '</a></h2>')
+				. ($term !== '' && ($about = $this->site->termDescription($settings['groupBy'], $term)) !== null ? '<p>' . H::e($about) . '</p>' : '')
 				. $this->linkList(array_map(static fn(Page $a) => [$a->path, $a->get('title', '')], array_values($shown)));
 			if (count($articles) > count($shown)) {
 				$more = $this->label('viewAll', ['{count}' => (string) count($articles)]);
@@ -498,17 +526,9 @@ final class Renderer
 		if (Analytics::of($site) !== []) {
 			$head .= '<script src="' . H::url($site->href(Analytics::PATH)) . '" defer></script>';
 		}
-		if ($article) {
-			$data = array_filter([
-				'@context' => 'https://schema.org', '@type' => $page->type(), 'headline' => $page->get('title'),
-				'description' => $description, 'datePublished' => $page->get('published'),
-				'dateModified' => $page->get('modified'), 'url' => $url,
-				'keywords' => implode(', ', array_merge([], ...array_values(array_map('array_values', $this->termsOf($page))))),
-				'image' => $image ? $site->absolute($image['src']) : null,
-				'author' => $author ? ['@type' => 'Person'] + $author : null,
-			]);
+		foreach ($this->structured($page, $url, $description, $image, $author, $canonical) as $data) {
 			$head .= '<script type="application/ld+json">'
-				. json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+				. json_encode(['@context' => 'https://schema.org'] + $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
 				. '</script>';
 		}
 
@@ -573,6 +593,54 @@ final class Renderer
 		$id = $page->collection ?? $page->parent;
 
 		return $id === null ? '' : ' data-collection="' . H::e((string) $id) . '" data-layout="' . ($this->site->isDocs($id) ? 'docs' : 'blog') . '"';
+	}
+
+	/**
+	 * JSON-LD for the page: the site and organization on the home page, an article, and the trail
+	 * to anything inside a collection (META-6 to META-8).
+	 *
+	 * @param array{src: string}|null $image
+	 * @param array<string, string>|null $author
+	 * @return list<array<string, mixed>>
+	 */
+	private function structured(Page $page, string $url, string $description, ?array $image, ?array $author, bool $canonical): array
+	{
+		$site = $this->site;
+		if (! $canonical) {
+			return [];
+		}
+		$found = [];
+		if ($page->path === '/') {
+			$organization = $site->get('organization');
+			$found[] = array_filter(['@type' => 'WebSite', 'name' => $site->get('name'), 'url' => $site->url,
+				'description' => $site->get('description'), 'inLanguage' => $site->get('language')]);
+			if ($organization !== null) {
+				$found[] = array_filter(['@type' => 'Organization', 'name' => $organization['name'] ?? $site->get('name'), 'url' => $site->url,
+					'logo' => $site->absolute($organization['logo']), 'sameAs' => array_column($site->get('social', []), 'url')]);
+			}
+		}
+		if (in_array($page->type(), ['Article', 'BlogPosting'], true)) {
+			$found[] = array_filter([
+				'@type' => $page->type(), 'headline' => $page->get('title'),
+				'description' => $description, 'datePublished' => $page->get('published'),
+				'dateModified' => $page->get('modified'), 'url' => $url,
+				'keywords' => implode(', ', array_merge([], ...array_values(array_map('array_values', $this->termsOf($page))))),
+				'image' => $image ? $site->absolute($image['src']) : null,
+				'author' => $author ? ['@type' => 'Person'] + $author : null,
+			]);
+		}
+		$collection = $page->parent ?? ($page->term === null ? null : $page->collection);
+		if ($collection !== null) {
+			$settings = $site->collections()[$collection];
+			$trail = [[$site->get('name'), $site->url], [$settings['title'], $site->absolute($settings['path'])], [$page->get('title', ''), $url]];
+			$found[] = ['@type' => 'BreadcrumbList', 'itemListElement' => array_map(
+				static fn(array $step, int $at) => ['@type' => 'ListItem', 'position' => $at + 1, 'name' => $step[0], 'item' => $step[1]],
+				$trail,
+				array_keys($trail),
+			)];
+		}
+
+		return $found;
 	}
 
 	/** Open Graph wants language_REGION, so a language without a region has no locale. */

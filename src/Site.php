@@ -153,7 +153,7 @@ final class Site
 				if (count($rest) === 2 && $this->hasTermPage($id, $rest[0], $rest[1], $today)) {
 					return new Page(
 						$this->termUrl($id, $rest[0], $rest[1]),
-						['title' => $this->label($rest[0], $rest[1])],
+						array_filter(['title' => $this->label($rest[0], $rest[1]), 'description' => $this->termDescription($rest[0], $rest[1])]),
 						'.',
 						'CollectionPage',
 						$id,
@@ -174,7 +174,18 @@ final class Site
 	/** @return array<string, array{title: string, terms: array<string, string>}> */
 	public function taxonomies(): array
 	{
-		return $this->get('taxonomies', []);
+		return array_map(static function (array $taxonomy): array {
+			$taxonomy['terms'] = array_map(static fn(string|array $term) => is_array($term) ? $term['label'] : $term, $taxonomy['terms'] ?? []);
+
+			return $taxonomy;
+		}, $this->get('taxonomies', []));
+	}
+
+	public function termDescription(string $taxonomy, string $term): ?string
+	{
+		$declared = $this->get('taxonomies', [])[$taxonomy]['terms'][$term] ?? null;
+
+		return is_array($declared) ? $declared['description'] : null;
 	}
 
 	/** @return list<string> */

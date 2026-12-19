@@ -369,6 +369,29 @@ foreach (['name="robots" content="max-image-preview:large"', 'name="author" cont
 	$check('head ' . $tag, str_contains($head, '<meta ' . $tag . '>'));
 }
 
+// Hero templates, term descriptions, structured data and the site's own 404
+$put('content/hero.html', '<h1><lw-title></lw-title></h1><p class="subtitle"><lw-subtitle></lw-subtitle></p><p class="lead"><lw-summary></lw-summary></p><lw-byline></lw-byline>');
+$put('content/404.html', '<p>Gone fishing</p>');
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'H', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'organization' => ['logo' => '/assets/s.png'], 'social' => [['platform' => 'x', 'url' => 'https://x.example/h']],
+	'taxonomies' => ['tag' => ['title' => 'Tags', 'terms' => ['git' => ['label' => 'Git', 'description' => 'About <git>']]]],
+	'notFound' => ['title' => 'Lost', 'source' => 'content/404.html'],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'taxonomies' => ['tag'], 'articleHero' => 'content/hero.html']],
+	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/w.html'], '/p/' => ['title' => 'P <i>', 'subtitle' => 'S', 'source' => 'content/w.html', 'hero' => 'content/hero.html']]]));
+$put('content/blog/index.json', json_encode(['a' => ['title' => 'A', 'summary' => 'Sum', 'published' => '2026-11-20', 'terms' => ['tag' => ['git']], 'source' => 'a.html']]));
+$body = $get('/p/')['body'];
+$check('hero template filled', str_contains($body, '<header class="page-hero"><h1>P &lt;i&gt;</h1><p class="subtitle">S</p><p class="lead">'));
+$body = $get('/blog/a')['body'];
+$check('article under a hero', str_contains($body, '<header class="page-hero"><h1>A</h1>') && str_contains($body, '<p class="lead">Sum</p><p class="meta"><time') && substr_count($body, '<h1') === 1 && ! str_contains($body, 'article-header'));
+$check('breadcrumbs', str_contains($body, '"@type":"BreadcrumbList"') && str_contains($body, '"position":3,"name":"A","item":"https://example.com/blog/a"'));
+$body = $get('/')['body'];
+$check('site and organization', str_contains($body, '"@type":"WebSite"') && str_contains($body, '"@type":"Organization"') && str_contains($body, '"logo":"https://example.com/assets/s.png","sameAs":["https://x.example/h"]'));
+$check('no site data elsewhere', ! str_contains($get('/p/')['body'], '"WebSite"'));
+$body = $get('/blog/tag/git/')['body'];
+$check('term description', str_contains($body, '<p class="lead">About &lt;git&gt;</p>') && str_contains($body, '<meta name="description" content="About &lt;git&gt;">'));
+$missing = $get('/nope');
+$check('own 404', $missing['status'] === 404 && str_contains($missing['body'], '<h1>Lost</h1>') && str_contains($missing['body'], 'Gone fishing') && str_contains($missing['body'], 'noindex') && str_contains($missing['body'], 'not-found') && ! str_contains($missing['body'], 'rel="canonical"'));
+
 $check('header scrolls by default', str_contains($get('/')['body'], '<header class="site-header">'));
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'F', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'header' => ['fixed' => true, 'brand' => 'content/brand.html', 'extra' => 'content/extra.html'], 'scripts' => ['/assets/js/custom.js', 'https://CDN.example/a.js'], 'pages' => ['/' => ['title' => 'H', 'source' => 'content/w.html', 'scripts' => ['/assets/page.js']]]]));
 $put('content/brand.html', '<img src="/assets/logo.svg" alt="F">');
