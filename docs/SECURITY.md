@@ -1,6 +1,6 @@
 # PHP Engine Security Notes
 
-How this engine meets the LW CMS Security Specification (Draft 0.1, `spec/SECURITY-SPEC.md`
+How this engine meets the Pluma CMS Security Specification (Draft 0.1, `spec/SECURITY-SPEC.md`
 in the LWCMS spec project). The specification owns the rules; these notes do not change them.
 
 | Rule | PHP approach |

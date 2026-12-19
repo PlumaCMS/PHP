@@ -1,6 +1,6 @@
 # Migrating Existing PHP Variables
 
-Names found in current sites, mapped to LW CMS Draft 0.1 fields.
+Names found in current sites, mapped to Pluma CMS Draft 0.1 fields.
 
 | Current | Field |
 | ------- | ----- |

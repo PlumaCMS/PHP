@@ -1,9 +1,9 @@
 # LWCMS PHP Engine
 
-Part of LW CMS. The specification, quick start and roadmap are in
+Part of Pluma CMS. The specification, quick start and roadmap are in
 [lwcms-spec](https://github.com/DevShedLabs/lwcms-spec).
 
-PHP engine for the LW CMS specification, version 0.1. No dependencies. PHP 8.3 or later.
+PHP engine for the Pluma CMS specification, version 0.1. No dependencies. PHP 8.3 or later.
 
 ## With the lw tool
 

@@ -1,6 +1,6 @@
 {
   "name": "lwcms/engine-php",
-  "description": "PHP reference engine for LW CMS",
+  "description": "PHP reference engine for Pluma CMS",
   "type": "library",
   "license": "proprietary",
   "require": {
