@@ -766,29 +766,28 @@ final class Renderer
 		return $own === '' ? '' : ' class="' . H::e($own) . '"';
 	}
 
-	/** @param list<array{href: string, label?: string, children?: list<array{href: string, label?: string}>}> $links */
+	/** @param list<array{href?: string, label?: string, children?: list<array{href: string, label?: string}>}> $links */
 	private function links(array $links, Page $current, string $list = '', string $item = ''): string
 	{
 		$html = '<ul' . self::classes($list) . '>';
 		foreach ($links as $n => $link) {
 			$children = $link['children'] ?? [];
-			$mark = $this->mark($link['href'], $current);
+			if (!$children) {
+				$html .= '<li>' . $this->anchor($link, $this->mark($link['href'], $current), $item) . '</li>';
+				continue;
+			}
+			$id = 'submenu-' . ($n + 1);
+			$sub = '';
+			$within = false;
 			foreach ($children as $child) {
-				// A parent is marked for its children, even one outside its path.
-				$mark = $mark === '' && $this->mark($child['href'], $current) !== '' ? 'true' : $mark;
+				$mark = $this->mark($child['href'], $current);
+				$within = $within || $mark !== '';
+				$sub .= '<li>' . $this->anchor($child, $mark, $item) . '</li>';
 			}
-			$html .= '<li' . ($children ? ' class="has-submenu"' : '') . '>' . $this->anchor($link, $mark, $item);
-			if ($children) {
-				$id = 'submenu-' . ($n + 1);
-				$html .= '<button class="submenu-button" type="button" aria-expanded="false" aria-controls="' . $id . '" aria-label="'
-					. H::e($this->linkText($link) . ' ' . $this->label('menu')) . '" hidden><span aria-hidden="true">&#9662;</span></button>'
-					. '<ul class="submenu" id="' . $id . '">';
-				foreach ($children as $child) {
-					$html .= '<li>' . $this->anchor($child, $this->mark($child['href'], $current), $item) . '</li>';
-				}
-				$html .= '</ul>';
-			}
-			$html .= '</li>';
+			// The script enables the button; without it the list is simply shown under the label.
+			$html .= '<li class="has-submenu"><button class="submenu-button" type="button" aria-expanded="false" aria-controls="' . $id . '"'
+				. ($within ? ' aria-current="true"' : '') . ' disabled>' . H::e($link['label']) . ' <span aria-hidden="true">&#9662;</span></button>'
+				. '<ul class="submenu" id="' . $id . '">' . $sub . '</ul></li>';
 		}
 
 		return $html . '</ul>';

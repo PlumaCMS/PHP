@@ -604,9 +604,9 @@ $check('parent link marked', str_contains($body, 'href="/sub/blog/" aria-current
 $check('home is not a parent', !str_contains($body, 'href="/sub/" aria-current'));
 $check('listing link is the page', str_contains($get('/sub/blog/')['body'], 'href="/sub/blog/" aria-current="page"'));
 
-$put('site.json', str_replace('{"href":"/blog/"}]', '{"href":"/blog/","children":[{"href":"/blog/p2","label":"Two"}]}]', file_get_contents("{$dir}/site.json")));
+$put('site.json', str_replace('{"href":"/blog/"}]', '{"label":"Writing","children":[{"href":"/blog/p2","label":"Two"}]}]', file_get_contents("{$dir}/site.json")));
 $body = $get('/sub/blog/p2')['body'];
-$check('drop-down markup', str_contains($body, '<li class="has-submenu"><a href="/sub/blog/" aria-current="true">') && str_contains($body, 'aria-controls="submenu-2"') && str_contains($body, '<ul class="submenu" id="submenu-2"><li><a href="/sub/blog/p2" aria-current="page">Two</a></li></ul>'));
+$check('drop-down markup', str_contains($body, '<li class="has-submenu"><button class="submenu-button" type="button" aria-expanded="false" aria-controls="submenu-2" aria-current="true" disabled>Writing <span') && str_contains($body, '<ul class="submenu" id="submenu-2"><li><a href="/sub/blog/p2" aria-current="page">Two</a></li></ul>'));
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
