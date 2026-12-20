@@ -771,9 +771,12 @@ final class Renderer
 	{
 		$html = '<ul' . self::classes($list) . '>';
 		foreach ($links as $link) {
-			$active = Site::normalize($link['href']) === Site::normalize($current->path);
+			$target = Site::normalize($link['href']);
+			$path = Site::normalize($current->path);
+			// The home link is above every page, so it is never marked as a parent.
+			$mark = $target === $path ? 'page' : ($target !== '/' && str_starts_with($path, $target . '/') ? 'true' : '');
 			$html .= '<li><a' . self::classes($item) . ' href="' . H::url($this->site->href($link['href'])) . '"'
-				. ($active ? ' aria-current="page"' : '') . '>'
+				. ($mark !== '' ? ' aria-current="' . $mark . '"' : '') . '>'
 				. H::e($link['label'] ?? $this->site->titleOf($link['href']) ?? $link['href']) . '</a></li>';
 		}
 

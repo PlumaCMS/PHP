@@ -598,6 +598,12 @@ $put('content/blog/index.json', json_encode(array_combine(
 )));
 $check('docs formats are paginated too', array_column(json_decode($get('/sub/blog/page/2.json')['body'], true)['items'], 'title') === ['Post 4', 'Post 5']);
 
+$put('site.json', str_replace('"specVersion"', '"navigation":[{"href":"/"},{"href":"/blog/"}],"specVersion"', file_get_contents("{$dir}/site.json")));
+$body = $get('/sub/blog/p1')['body'];
+$check('parent link marked', str_contains($body, 'href="/sub/blog/" aria-current="true"'));
+$check('home is not a parent', !str_contains($body, 'href="/sub/" aria-current'));
+$check('listing link is the page', str_contains($get('/sub/blog/')['body'], 'href="/sub/blog/" aria-current="page"'));
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
