@@ -256,6 +256,51 @@ final class Site
 		return $page->parent === null ? [] : array_values((array) ($page->get($key) ?? $this->collections()[$page->parent][$key] ?? []));
 	}
 
+	/**
+	 * The formats besides HTML a page is offered in (AIX-6): its own setting, else its
+	 * collection's, else the site's. Term pages and pages kept out of search have none.
+	 *
+	 * @return list<string>
+	 */
+	public function formats(Page $page): array
+	{
+		if ($page->term !== null || ! $page->get('index', true)) {
+			return [];
+		}
+		$id = $page->collection ?? $page->parent;
+		$own = $page->collection === null ? $page->get('formats') : null;
+
+		return array_values(array_intersect(
+			$own ?? ($id === null ? null : $this->collections()[$id]['formats'] ?? null) ?? $this->get('formats', []),
+			array_keys(Export::TYPES),
+		));
+	}
+
+	/** The address of a page in another format: its own, followed by the extension. */
+	public static function formatUrl(string $path, string $format): string
+	{
+		$path = rtrim($path, '/');
+
+		return ($path === '' ? '/index' : $path) . '.' . $format;
+	}
+
+	/** @return array<string, array<string, string>> Declared terms of an article, as taxonomy => slug => label. */
+	public function termsOf(Page $page): array
+	{
+		$found = [];
+		if ($page->parent !== null) {
+			foreach ($this->taxonomiesOf($page->parent) as $taxonomy) {
+				foreach ($page->get('terms', [])[$taxonomy] ?? [] as $term) {
+					if (($label = $this->label($taxonomy, $term)) !== null) {
+						$found[$taxonomy][$term] = $label;
+					}
+				}
+			}
+		}
+
+		return $found;
+	}
+
 	/** The title a link label inherits. */
 	public function titleOf(string $href): ?string
 	{

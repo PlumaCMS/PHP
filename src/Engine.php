@@ -141,6 +141,9 @@ final class Engine
 					[$page, $number] = [$listing, (int) $match[2]];
 				}
 			}
+			if ($page === null && $target !== false && ($export = self::export($site, $today, $path)) !== null) {
+				return self::finish($method, $export);
+			}
 			$html = $page !== null && $number >= 1 ? $renderer->page($page, $number) : null;
 			$response = $html === null ? self::response(404, $renderer->notFound()) : self::response($status, $html);
 			if ($renderer->hasForm) {
@@ -156,6 +159,24 @@ final class Engine
 			$response = self::response(500, 'Something went wrong.');
 		}
 		return self::finish($method, $response);
+	}
+
+	/** AIX-2: a public page's address followed by .md or .json, where that format is on. */
+	private static function export(Site $site, string $today, string $path): ?array
+	{
+		if (preg_match('~^(.*[^/])\.(md|json)$~', $path, $match) !== 1) {
+			return null;
+		}
+		$page = $site->find($match[1], $today) ?? ($match[1] === '/index' ? $site->find('/', $today) : null);
+		if ($page === null || ! in_array($match[2], $site->formats($page), true)) {
+			return null;
+		}
+
+		return self::response(200, (new Export($site, $today))->render($page, $match[2]), [
+			'Content-Type' => Export::TYPES[$match[2]] . '; charset=utf-8',
+			'X-Robots-Tag' => 'noindex',
+			'Link' => '<' . ($page->get('canonical') ?? $site->absolute($page->path)) . '>; rel="canonical"',
+		]);
 	}
 
 	/** @return list<string> Names of the forms in a page's hero, body and article fragments. */

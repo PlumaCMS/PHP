@@ -6,6 +6,7 @@
   "require": {
     "php": "^8.3",
     "ext-json": "*",
+    "ext-dom": "*",
     "ext-fileinfo": "*",
     "ext-mbstring": "*",
     "phpmailer/phpmailer": "^6.9 || ^7.0"

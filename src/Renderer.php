@@ -51,6 +51,9 @@ final class Renderer
 		if (! self::sectioned($body)) {
 			$body = '<section class="section"><div class="container">' . $body . '</div></section>';
 		}
+		if (($formats = $this->formats($page)) !== '') {
+			$body .= '<div class="container">' . $formats . '</div>';
+		}
 		$widgets = $this->widgets($page->get('sidebar'));
 
 		return $header . ($widgets === '' ? $body
@@ -68,7 +71,7 @@ final class Renderer
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
 			. $this->byline($page)
 			. '</header>') . $this->articleHook('beforeArticle', 'before-article', $page)
-			. '<div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
+			. '<div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page) . $this->formats($page)
 			. $this->articleHook('afterArticle', 'after-article', $page)
 			. ($docs ? $this->pager($page) : '<p class="back"><a href="' . H::url($this->site->href($collection['path'])) . '">'
 				. H::e($this->label('back', ['{collection}' => $collection['title']])) . '</a></p>');
@@ -101,6 +104,21 @@ final class Renderer
 		}
 
 		return $html === '' ? '' : "<div class=\"{$class}\">{$html}</div>";
+	}
+
+	/** Links to the same content in other formats (AIX-8). */
+	private function formats(Page $page): string
+	{
+		if ($this->site->get('formatLinks', true) === false) {
+			return '';
+		}
+		$links = [];
+		foreach ($this->site->formats($page) as $format) {
+			$links[] = '<a href="' . H::url($this->site->href(Site::formatUrl($page->path, $format))) . '">'
+				. H::e($this->label($format === 'md' ? 'viewMarkdown' : 'viewJson')) . '</a>';
+		}
+
+		return $links === [] ? '' : '<p class="formats">' . implode(' · ', $links) . '</p>';
 	}
 
 	/** A hero fragment, with the values of the page that shows it (HERO-4). */
@@ -277,7 +295,7 @@ final class Renderer
 			$page->get('description') ? '<p class="lead">' . H::e($page->get('description')) . '</p>' : '',
 		);
 		if ($page->term === null && $this->topics($page->collection)) {
-			$main = '<section class="section">' . $this->topicBlocks($page->collection) . '</section>';
+			$main = '<section class="section">' . $this->topicBlocks($page->collection) . $this->formats($page) . '</section>';
 
 			return $this->document($page, $header . $this->beside($page->collection, $page, $main, plain: true) . $this->below($page->collection, 'index'), number: $number, neighbors: $pages);
 		}
@@ -293,7 +311,7 @@ final class Renderer
 		}
 		$main .= $articles === [] ? '<p class="meta">No articles yet.</p>' : '';
 		$main .= '</div>';
-		$main .= $this->pagination($page, $number, $pages);
+		$main .= $this->pagination($page, $number, $pages) . $this->formats($page);
 		$main .= '</section>';
 
 		return $this->document($page, $header . $this->beside($page->collection, $page, $main) . $this->below($page->collection, 'index'), number: $number, neighbors: $pages);
@@ -378,7 +396,7 @@ final class Renderer
 	private function terms(Page $page): string
 	{
 		$html = '';
-		foreach ($this->termsOf($page) as $taxonomy => $terms) {
+		foreach ($this->site->termsOf($page) as $taxonomy => $terms) {
 			$links = [];
 			foreach ($terms as $term => $label) {
 				$url = $this->site->termUrl($page->parent, $taxonomy, $term);
@@ -388,23 +406,6 @@ final class Renderer
 		}
 
 		return $html === '' ? '' : '<footer class="terms">' . $html . '</footer>';
-	}
-
-	/** @return array<string, array<string, string>> Declared terms, as taxonomy => slug => label. */
-	private function termsOf(Page $page): array
-	{
-		$found = [];
-		if ($page->parent !== null) {
-			foreach ($this->site->taxonomiesOf($page->parent) as $taxonomy) {
-				foreach ($page->get('terms', [])[$taxonomy] ?? [] as $term) {
-					if (($label = $this->site->label($taxonomy, $term)) !== null) {
-						$found[$taxonomy][$term] = $label;
-					}
-				}
-			}
-		}
-
-		return $found;
 	}
 
 	private function numbered(string $path, int $number): string
@@ -442,7 +443,7 @@ final class Renderer
 	/** @param array<string, string> $values */
 	private function label(string $key, array $values = []): string
 	{
-		$defaults = ['readMore' => 'Read more', 'viewAll' => 'View all {count} articles', 'back' => 'Back to {collection}', 'previous' => 'Previous', 'next' => 'Next', 'updated' => 'Updated {date}', 'filter' => 'Filter articles', 'noMatches' => 'No matching articles', 'menu' => 'Menu', 'colorScheme' => 'Switch color scheme'];
+		$defaults = ['readMore' => 'Read more', 'viewAll' => 'View all {count} articles', 'back' => 'Back to {collection}', 'previous' => 'Previous', 'next' => 'Next', 'updated' => 'Updated {date}', 'filter' => 'Filter articles', 'noMatches' => 'No matching articles', 'menu' => 'Menu', 'colorScheme' => 'Switch color scheme', 'viewMarkdown' => 'View as Markdown', 'viewJson' => 'View as JSON'];
 
 		return strtr($this->site->get('labels', [])[$key] ?? $defaults[$key], $values);
 	}
@@ -572,7 +573,7 @@ final class Renderer
 			foreach (['article:published_time' => $page->get('published'), 'article:modified_time' => $page->get('modified')] as $key => $date) {
 				$head .= $date ? $this->meta('property', $key, $date) : '';
 			}
-			foreach ($this->termsOf($page) as $terms) {
+			foreach ($this->site->termsOf($page) as $terms) {
 				foreach ($terms as $term) {
 					$head .= $this->meta('property', 'article:tag', $term);
 				}
@@ -582,6 +583,9 @@ final class Renderer
 			if ($other >= 1 && $other <= $neighbors) {
 				$head .= '<link rel="' . $rel . '" href="' . H::url($site->absolute($this->numbered($page->path, $other))) . '">';
 			}
+		}
+		foreach ($site->formats($page) as $format) {
+			$head .= '<link rel="alternate" type="' . Export::TYPES[$format] . '" href="' . H::url($site->absolute(Site::formatUrl($page->path, $format))) . '">';
 		}
 		if ($color = $site->get('themeColor')) {
 			$head .= $this->meta('name', 'theme-color', $color);
@@ -704,7 +708,7 @@ final class Renderer
 				'@type' => $page->type(), 'headline' => $page->get('title'),
 				'description' => $description, 'datePublished' => $page->get('published'),
 				'dateModified' => $page->get('modified'), 'url' => $url,
-				'keywords' => implode(', ', array_merge([], ...array_values(array_map('array_values', $this->termsOf($page))))),
+				'keywords' => implode(', ', array_merge([], ...array_values(array_map('array_values', $this->site->termsOf($page))))),
 				'image' => $image ? $site->absolute($image['src']) : null,
 				'author' => $author ? array_filter(['@type' => 'Person', 'name' => $author['name'] ?? null, 'url' => $author['url'] ?? null,
 					'sameAs' => array_column($author['social'] ?? [], 'url')]) : null,

@@ -533,6 +533,47 @@ $body = $get('/sub/quiet/')['body'];
 $check('a page replaces a hook', ! str_contains($body, 'before-nav-bar') && str_contains($body, '<div class="end-main-content"><p>mine</p></div></main>') && str_contains($body, 'after-nav-bar'));
 $check('hooks on the 404 page', str_contains($get('/sub/nope')['body'], 'before-nav-bar'));
 
+// Markdown and JSON
+$md = PlumaCMS\Engine\Markdown::from(<<<'HTML'
+<h2>A <code>b</code></h2><p>One <strong>bold </strong>and <em>em</em> with *stars*, snake_case<br>
+next <a href="/x y">link</a></p><ul><li>one<ul><li>two</li></ul></li></ul><ol start="3"><li>three</li></ol>
+<pre><code class="language-php">&lt;?php echo 1;
+</code></pre><blockquote><p>q</p></blockquote><table><tr><th>a</th><th>b</th></tr><tr><td>1|</td><td>2</td></tr></table>
+<div class="card"><p># not a heading</p></div><iframe src="/v"></iframe><!-- gone -->
+HTML);
+$want = "## A `b`\n\nOne **bold** and *em* with \\*stars\\*, snake_case\\\nnext [link](</x y>)\n\n- one\n  - two\n\n3. three\n\n```php\n<?php echo 1;\n```\n\n> q\n\n| a | b |\n| --- | --- |\n| 1\\| | 2 |\n\n\\# not a heading\n\n<iframe src=\"/v\"></iframe>";
+$check('markdown', $md === $want);
+if ($md !== $want) {
+	var_export($md);
+}
+$put('content/b.html', '<h2>Ünï</h2><p><a href="/blog/">b</a> <pluma-year></pluma-year></p><pluma-form name="c"></pluma-form>');
+$put('content/blog/b.html', '<p>post</p>');
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'K', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'formats' => ['json'],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'formats' => ['md', 'json']]],
+	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/b.html'], '/off/' => ['title' => 'Off', 'source' => 'content/b.html', 'formats' => []], '/hid/' => ['title' => 'Hid', 'source' => 'content/b.html', 'index' => false]]]));
+$put('content/blog/index.json', json_encode([
+	'one' => ['title' => 'One [1]', 'summary' => 'S', 'source' => 'b.html', 'published' => '2026-01-02'],
+	'plain' => ['title' => 'Plain', 'source' => 'b.html', 'published' => '2026-01-01', 'formats' => []],
+	'soon' => ['title' => 'Soon', 'source' => 'b.html', 'published' => '2999-01-01'],
+	'quiet' => ['title' => 'Quiet', 'source' => 'b.html', 'published' => '2026-01-01', 'index' => false],
+]));
+$r = $get('/sub/index.json');
+$home = json_decode($r['body'], true);
+$check('home as JSON', $r['status'] === 200 && $r['headers']['X-Robots-Tag'] === 'noindex' && str_starts_with($r['headers']['Content-Type'], 'application/json')
+	&& $home['url'] === 'https://example.com/sub/' && $home['html'] === '<h2>Ünï</h2><p><a href="https://example.com/sub/blog/">b</a> 2026</p>');
+$check('format not on for the site', $get('/sub/index.md')['status'] === 404);
+$check('page turns formats off', $get('/sub/off.json')['status'] === 404 && $get('/sub/hid.json')['status'] === 404 && $get('/sub/blog/plain.md')['status'] === 404);
+$check('nothing private', $get('/sub/blog/soon.md')['status'] === 404 && $get('/sub/blog/quiet.json')['status'] === 404);
+$r = $get('/sub/blog/one.md');
+$check('article as Markdown', $r['status'] === 200 && str_starts_with($r['headers']['Content-Type'], 'text/markdown') && $r['body'] === "---\ntitle: \"One [1]\"\nurl: \"https://example.com/sub/blog/one\"\npublished: \"2026-01-02\"\n---\n\n# One \\[1\\]\n\npost\n");
+$list = json_decode($get('/sub/blog.json')['body'], true);
+$check('listing as JSON', array_column($list['items'], 'title') === ['One [1]', 'Plain'] && $list['items'][0]['markdown'] === 'https://example.com/sub/blog/one.md' && ! isset($list['items'][1]['markdown']));
+$check('listing as Markdown', str_contains($get('/sub/blog.md')['body'], "- [One \\[1\\]](https://example.com/sub/blog/one.md) (2026-01-02): S\n- [Plain](https://example.com/sub/blog/plain)"));
+$body = $get('/sub/blog/one')['body'];
+$check('links to formats', str_contains($body, '<p class="formats"><a href="/sub/blog/one.md">View as Markdown</a> · <a href="/sub/blog/one.json">View as JSON</a></p>')
+	&& str_contains($body, '<link rel="alternate" type="text/markdown" href="https://example.com/sub/blog/one.md">'));
+$check('no links where off', ! str_contains($get('/sub/off/')['body'], 'formats') && str_contains($get('/sub/blog/')['body'], 'href="/sub/blog.md"'));
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
