@@ -58,8 +58,18 @@ final class Site
 		return $this->get('collections', []);
 	}
 
+	/** @var array<string, array<string, Page>> Articles already read in this request. */
+	private array $read = [];
+
 	/** @return array<string, Page> Public articles of a collection, in its layout's order. */
 	public function articles(string $id, string $today): array
+	{
+		// An index is read and sorted once, however often a page needs it.
+		return $this->read["{$id} {$today}"] ??= $this->readArticles($id, $today);
+	}
+
+	/** @return array<string, Page> */
+	private function readArticles(string $id, string $today): array
 	{
 		$collection = $this->collections()[$id];
 		$index = $collection['index'];

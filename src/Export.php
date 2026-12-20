@@ -16,9 +16,9 @@ final class Export
 	{
 	}
 
-	public function render(Page $page, string $format): string
+	public function render(Page $page, string $format, int $number = 1): string
 	{
-		$data = $page->collection === null ? $this->entry($page) : $this->listing($page);
+		$data = $page->collection === null ? $this->entry($page) : $this->listing($page, $format, $number);
 		if ($format === 'json') {
 			return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
 		}
@@ -62,12 +62,19 @@ final class Export
 		], static fn(mixed $value): bool => $value !== null && $value !== [] && $value !== '');
 	}
 
-	/** Every public, indexable article of a collection, without pages. */
-	private function listing(Page $page): array
+	/** The public, indexable articles on one page of a listing, as the HTML page has them (PAG-9). */
+	private function listing(Page $page, string $format, int $number): array
 	{
 		$collection = $this->site->collections()[$page->collection];
+		$articles = $this->site->articles($page->collection, $this->today);
+		$pages = $this->site->pageCount($page, $this->today);
+		if (! $this->site->isDocs($page->collection)) {
+			$size = $this->site->pageSize($page->collection);
+			$articles = array_slice($articles, ($number - 1) * $size, $size);
+		}
+		$link = fn(int $n): string => $this->site->absolute(Site::formatUrl(Site::pageUrl($collection['path'], $n), $format));
 		$items = [];
-		foreach ($this->site->articles($page->collection, $this->today) as $article) {
+		foreach ($articles as $article) {
 			if (! $article->get('index', true)) {
 				continue;
 			}
@@ -79,19 +86,24 @@ final class Export
 				'published' => $article->get('published'),
 				'modified' => $article->get('modified'),
 			];
-			foreach (['md' => 'markdown', 'json' => 'json'] as $format => $key) {
-				if (in_array($format, $this->site->formats($article), true)) {
-					$item[$key] = $this->site->absolute(Site::formatUrl($article->path, $format));
+			foreach (['md' => 'markdown', 'json' => 'json'] as $other => $key) {
+				if (in_array($other, $this->site->formats($article), true)) {
+					$item[$key] = $this->site->absolute(Site::formatUrl($article->path, $other));
 				}
 			}
 			$items[] = array_filter($item, static fn(mixed $value): bool => $value !== null && $value !== '');
 		}
 
 		return array_filter([
-			'url' => $this->site->absolute($collection['path']),
+			'url' => $this->site->absolute(Site::pageUrl($collection['path'], $number)),
 			'title' => $collection['title'],
 			'description' => $collection['description'] ?? null,
 			'language' => $this->site->get('language'),
+		]) + array_filter([
+			'page' => $pages > 1 ? $number : null,
+			'pages' => $pages > 1 ? $pages : null,
+			'previous' => $number > 1 ? $link($number - 1) : null,
+			'next' => $number < $pages ? $link($number + 1) : null,
 		]) + ['items' => $items];
 	}
 
@@ -136,6 +148,12 @@ final class Export
 			}
 			if ($lines !== '') {
 				$text .= ((string) $term === '' ? '' : "\n## " . $this->plain($this->site->label($by, (string) $term) ?? (string) $term) . "\n") . "\n" . $lines;
+			}
+		}
+
+		foreach (['previous', 'next'] as $key) {
+			if (isset($data[$key])) {
+				$text .= "\n[" . $this->plain($this->site->get('labels', [])[$key] ?? ucfirst($key)) . "]({$data[$key]})\n";
 			}
 		}
 

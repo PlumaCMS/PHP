@@ -107,14 +107,14 @@ final class Renderer
 	}
 
 	/** Links to the same content in other formats (AIX-8). */
-	private function formats(Page $page): string
+	private function formats(Page $page, int $number = 1): string
 	{
 		if ($this->site->get('formatLinks', true) === false) {
 			return '';
 		}
 		$links = [];
 		foreach ($this->site->formats($page) as $format) {
-			$links[] = '<a href="' . H::url($this->site->href(Site::formatUrl($page->path, $format))) . '">'
+			$links[] = '<a href="' . H::url($this->site->href(Site::formatUrl(Site::pageUrl($page->path, $number), $format))) . '">'
 				. H::e($this->label($format === 'md' ? 'viewMarkdown' : 'viewJson')) . '</a>';
 		}
 
@@ -311,7 +311,7 @@ final class Renderer
 		}
 		$main .= $articles === [] ? '<p class="meta">No articles yet.</p>' : '';
 		$main .= '</div>';
-		$main .= $this->pagination($page, $number, $pages) . $this->formats($page);
+		$main .= $this->pagination($page, $number, $pages) . $this->formats($page, $number);
 		$main .= '</section>';
 
 		return $this->document($page, $header . $this->beside($page->collection, $page, $main) . $this->below($page->collection, 'index'), number: $number, neighbors: $pages);
@@ -585,7 +585,7 @@ final class Renderer
 			}
 		}
 		foreach ($site->formats($page) as $format) {
-			$head .= '<link rel="alternate" type="' . Export::TYPES[$format] . '" href="' . H::url($site->absolute(Site::formatUrl($page->path, $format))) . '">';
+			$head .= '<link rel="alternate" type="' . Export::TYPES[$format] . '" href="' . H::url($site->absolute(Site::formatUrl(Site::pageUrl($page->path, $number), $format))) . '">';
 		}
 		if ($color = $site->get('themeColor')) {
 			$head .= $this->meta('name', 'theme-color', $color);

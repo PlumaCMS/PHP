@@ -167,15 +167,24 @@ final class Engine
 		if (preg_match('~^(.*[^/])\.(md|json)$~', $path, $match) !== 1) {
 			return null;
 		}
+		$number = 1;
 		$page = $site->find($match[1], $today) ?? ($match[1] === '/index' ? $site->find('/', $today) : null);
+		if ($page === null && preg_match('~^(.*)/page/([1-9][0-9]*)$~', $match[1], $numbered) === 1) {
+			// PAG-9: a numbered page of a listing.
+			$page = $site->find($numbered[1] === '' ? '/' : $numbered[1], $today);
+			$number = (int) $numbered[2];
+			if ($page === null || $page->collection === null || $number < 2 || $number > $site->pageCount($page, $today)) {
+				return null;
+			}
+		}
 		if ($page === null || ! in_array($match[2], $site->formats($page), true)) {
 			return null;
 		}
 
-		return self::response(200, (new Export($site, $today))->render($page, $match[2]), [
+		return self::response(200, (new Export($site, $today))->render($page, $match[2], $number), [
 			'Content-Type' => Export::TYPES[$match[2]] . '; charset=utf-8',
 			'X-Robots-Tag' => 'noindex',
-			'Link' => '<' . ($page->get('canonical') ?? $site->absolute($page->path)) . '>; rel="canonical"',
+			'Link' => '<' . ($page->get('canonical') ?? $site->absolute(Site::pageUrl($page->path, $number))) . '>; rel="canonical"',
 		]);
 	}
 
