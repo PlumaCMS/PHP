@@ -9,6 +9,9 @@ use PlumaCMS\Engine\Html as H;
 /** Renders the standard layout, using the classes in CLASS-SPEC. */
 final class Renderer
 {
+	/** Names of social platforms that capitalizing alone gets wrong. */
+	private const PLATFORMS = ['github' => 'GitHub', 'gitlab' => 'GitLab', 'linkedin' => 'LinkedIn', 'youtube' => 'YouTube', 'tiktok' => 'TikTok'];
+
 	/** Whether the page last rendered held a form, and needs Turnstile's script. */
 	public bool $hasForm = false;
 	public bool $turnstile = false;
@@ -255,7 +258,7 @@ final class Renderer
 			$main .= '<article class="collection-item"><h2><a href="' . H::url($this->site->href($article->path)) . '">'
 				. H::e($article->get('title', '')) . '</a></h2>'
 				. ($article->get('subtitle') ? '<p class="subtitle">' . H::e($article->get('subtitle')) . '</p>' : '')
-				. ($docs ? '' : $this->byline($article))
+				. ($docs ? '' : $this->byline($article, false))
 				. ($article->get('summary') ? '<p>' . H::e($article->get('summary')) . '</p>' : '')
 				. ($docs ? '' : '<p class="more"><a href="' . H::url($this->site->href($article->path)) . '" aria-label="'
 					. H::e($this->label('readMore') . ': ' . $article->get('title', '')) . '">' . H::e($this->label('readMore')) . '</a></p>') . '</article>';
@@ -416,14 +419,52 @@ final class Renderer
 		return strtr($this->site->get('labels', [])[$key] ?? $defaults[$key], $values);
 	}
 
-	private function byline(Page $page): string
+	/**
+	 * Gives links to other sites a new tab (LAY-18). A link with a target of its own keeps it.
+	 */
+	private function external(string $html): string
+	{
+		$bare = static fn(string $url): string => preg_replace('/^www\./', '', strtolower((string) parse_url($url, PHP_URL_HOST)));
+		$own = $bare($this->site->url);
+
+		return preg_replace_callback('~<a\s(?:[^>"\']|"[^"]*"|\'[^\']*\')*>~i', static function (array $found) use ($bare, $own): string {
+			// Attributes are read one at a time, so text inside one is never taken for another.
+			preg_match_all('~\s([^\s=/>"\']+)(?:\s*=\s*(?|"([^"]*)"|\'([^\']*)\'|([^\s>"\']+)))?~', $found[0], $pairs, PREG_SET_ORDER);
+			$attributes = [];
+			foreach ($pairs as $pair) {
+				$attributes[strtolower($pair[1])] ??= $pair[2] ?? '';
+			}
+			$href = trim(html_entity_decode($attributes['href'] ?? '', ENT_QUOTES | ENT_HTML5));
+			if (! preg_match('~^(https?:)?//~i', $href) || isset($attributes['target']) || in_array($bare($href), ['', $own], true)) {
+				return $found[0];
+			}
+			$tag = substr($found[0], 0, -1);
+			if (! isset($attributes['rel'])) {
+				$tag .= ' rel="noopener"';
+			} elseif (! preg_match('~\bnoopener\b~i', $attributes['rel'])) {
+				$tag = preg_replace('~(\srel\s*=\s*["\'])~i', '$1noopener ', $tag, 1);
+			}
+
+			return $tag . ' target="_blank">';
+		}, $html);
+	}
+
+	private function byline(Page $page, bool $profiles = true): string
 	{
 		$parts = [];
 		if ($date = $page->get('published')) {
 			$parts[] = $this->time($date);
 		}
-		if ($name = ($page->get('author') ?? $this->site->get('author'))['name'] ?? null) {
-			$parts[] = '<span class="author">' . H::e($name) . '</span>';
+		$author = $page->get('author') ?? $this->site->get('author');
+		if ($name = $author['name'] ?? null) {
+			$link = fn(string $url, string $text): string => '<a href="' . H::url($this->site->href($url)) . '">' . H::e($text) . '</a>';
+			$parts[] = '<span class="author">' . (isset($author['url']) ? $link($author['url'], $name) : H::e($name)) . '</span>';
+			if ($profiles && ($social = $author['social'] ?? []) !== []) {
+				$parts[] = '<span class="profiles">' . implode(' ', array_map(
+					static fn(array $profile): string => $link($profile['url'], self::PLATFORMS[strtolower($profile['platform'])] ?? ucfirst($profile['platform'])),
+					$social,
+				)) . '</span>';
+			}
 		}
 		if (($changed = $page->get('modified')) && $changed !== $page->get('published')) {
 			$parts[] = '<span class="updated">' . str_replace('{date}', $this->time($changed), H::e($this->label('updated'))) . '</span>';
@@ -548,7 +589,7 @@ final class Renderer
 		$scheme = $site->get('colorScheme', []);
 		$initial = in_array($scheme['default'] ?? 'system', ['light', 'dark'], true) ? ' data-theme="' . $scheme['default'] . '"' : '';
 
-		return Format::document("<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '"' . $initial . '>'
+		return Format::document($this->external("<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '"' . $initial . '>'
 			. "<head>{$head}</head>\n<body class=\"" . $this->bodyClasses($page) . "\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
 			. '<header class="' . H::e(trim('site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . ' ' . ($header['class'] ?? ''))) . '"'
 			. (isset($header['id']) ? ' id="' . H::e($header['id']) . '"' : '') . '><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
@@ -559,7 +600,7 @@ final class Renderer
 			. '<footer class="' . H::e(trim('site-footer ' . ($end['class'] ?? ''))) . '"><div class="container">' . $footer . '</div></footer>'
 			. (isset($end['extra']) ? $this->rewrite($site->fragment($end['extra'])) : '')
 			. (($end['scrollTop'] ?? false) === true ? '<a class="scroll-top" href="#top" aria-label="Back to top"><span aria-hidden="true">&#8593;</span></a>' : '')
-			. '</body></html>');
+			. '</body></html>'));
 	}
 
 	/** Lets a theme tell collections and layouts apart. */
@@ -626,7 +667,8 @@ final class Renderer
 				'dateModified' => $page->get('modified'), 'url' => $url,
 				'keywords' => implode(', ', array_merge([], ...array_values(array_map('array_values', $this->termsOf($page))))),
 				'image' => $image ? $site->absolute($image['src']) : null,
-				'author' => $author ? ['@type' => 'Person'] + $author : null,
+				'author' => $author ? array_filter(['@type' => 'Person', 'name' => $author['name'] ?? null, 'url' => $author['url'] ?? null,
+					'sameAs' => array_column($author['social'] ?? [], 'url')]) : null,
 			]);
 		}
 		$collection = $page->parent ?? ($page->term === null ? null : $page->collection);

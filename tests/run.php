@@ -475,6 +475,27 @@ $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'S', 'descripti
 $body = $get('/')['body'];
 $check('no toggle, system scheme', ! str_contains($body, 'color-toggle') && ! str_contains($body, 'data-theme'));
 
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'S', 'description' => 'D', 'url' => 'https://www.example.com/', 'language' => 'en',
+	'author' => ['name' => 'Ann', 'url' => 'https://ann.example.org/', 'social' => [['platform' => 'github', 'url' => 'https://github.com/ann']]],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json']],
+	'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html']]]));
+$put('content/blog/index.json', json_encode(['one' => ['title' => 'One', 'source' => 'one.html', 'published' => '2026-01-01']]));
+$put('content/blog/one.html', '<p>x</p>');
+$put('content/h.html', '<p><a href="https://example.com/a">own</a> <a href="/b">local</a> <a href="mailto:a@b.co">mail</a> <a href="//other.example/">other</a> '
+	. '<a rel="me" href="https://other.example/me">me</a> <a target="_self" href="https://other.example/self">self</a> <a title="target=" href="https://other.example/t">t</a></p>');
+$body = $get('/')['body'];
+foreach (['own' => 'href="https://example.com/a">own', 'local' => 'href="/b">local', 'mail' => 'href="mailto:a@b.co">mail', 'self' => 'target="_self" href="https://other.example/self">self'] as $label => $want) {
+	$check("{$label} link unchanged", str_contains($body, "<a {$want}</a>"));
+}
+$check('external link opens a tab', str_contains($body, '<a href="//other.example/" rel="noopener" target="_blank">other</a>'));
+$check('rel is kept', str_contains($body, '<a rel="noopener me" href="https://other.example/me" target="_blank">me</a>'));
+$check('attribute text is not a target', str_contains($body, 'href="https://other.example/t" rel="noopener" target="_blank">t</a>'));
+$article = $get('/blog/one')['body'];
+$check('author linked', str_contains($article, '<span class="author"><a href="https://ann.example.org/" rel="noopener" target="_blank">Ann</a></span>'));
+$check('author profiles', str_contains($article, '<span class="profiles"><a href="https://github.com/ann" rel="noopener" target="_blank">GitHub</a></span>'));
+$check('author in structured data', str_contains($article, '"sameAs":["https://github.com/ann"]'));
+$check('no profiles in a listing', ! str_contains($get('/blog/')['body'], 'class="profiles"'));
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
