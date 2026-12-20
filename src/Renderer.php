@@ -12,6 +12,9 @@ final class Renderer
 	/** Names of social platforms that capitalizing alone gets wrong. */
 	private const PLATFORMS = ['github' => 'GitHub', 'gitlab' => 'GitLab', 'linkedin' => 'LinkedIn', 'youtube' => 'YouTube', 'tiktok' => 'TikTok'];
 
+	/** The hooks of a page and the class of each (LAY-22). */
+	private const HOOKS = ['beforeNavBar' => 'before-nav-bar', 'afterNavBar' => 'after-nav-bar', 'startMainContent' => 'start-main-content', 'endMainContent' => 'end-main-content', 'startFooter' => 'start-footer', 'endFooter' => 'end-footer'];
+
 	/** Whether the page last rendered held a form, and needs Turnstile's script. */
 	public bool $hasForm = false;
 	public bool $turnstile = false;
@@ -64,9 +67,9 @@ final class Renderer
 		$content = ($template !== null ? '' : '<header class="article-header"><h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
 			. $this->byline($page)
-			. '</header>') . $this->hook('beforeArticle', 'before-article', $page)
+			. '</header>') . $this->articleHook('beforeArticle', 'before-article', $page)
 			. '<div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
-			. $this->hook('afterArticle', 'after-article', $page)
+			. $this->articleHook('afterArticle', 'after-article', $page)
 			. ($docs ? $this->pager($page) : '<p class="back"><a href="' . H::url($this->site->href($collection['path'])) . '">'
 				. H::e($this->label('back', ['{collection}' => $collection['title']])) . '</a></p>');
 		$after = $this->below($page->parent, 'single');
@@ -77,8 +80,19 @@ final class Renderer
 		return $hero . $this->beside($page->parent, $page, '<article class="article">' . $content . '</article>', 'single') . $after;
 	}
 
+	/** The site's own fragments at a hook: the page's, or else the site's (LAY-22). */
+	private function hook(string $key, Page $page): string
+	{
+		$html = '';
+		foreach ((array) ($page->get($key) ?? $this->site->get($key, [])) as $source) {
+			$html .= $this->rewrite($this->site->fragment($source));
+		}
+
+		return $html === '' ? '' : '<div class="' . self::HOOKS[$key] . "\">{$html}</div>";
+	}
+
 	/** The site's own fragments at the start or end of an article (LAY-19). */
-	private function hook(string $key, string $class, Page $page): string
+	private function articleHook(string $key, string $class, Page $page): string
 	{
 		$html = '';
 		foreach ($this->site->hooks($page, $key) as $source) {
@@ -614,13 +628,15 @@ final class Renderer
 
 		return Format::document($this->external("<!doctype html>\n<html lang=\"" . H::e($page->get('language') ?? $site->get('language', 'en')) . '"' . $initial . '>'
 			. "<head>{$head}</head>\n<body class=\"" . $this->bodyClasses($page) . "\"" . $this->marks($page) . "><a class=\"skip-link\" href=\"#main\">Skip to content</a>"
+			. $this->hook('beforeNavBar', $page)
 			. '<header class="' . H::e(trim('site-header' . (($header['fixed'] ?? false) === true ? ' fixed' : '') . ' ' . ($header['class'] ?? ''))) . '"'
 			. (isset($header['id']) ? ' id="' . H::e($header['id']) . '"' : '') . '><div class="container"><a class="site-brand" href="' . H::url($site->href('/')) . '">' . $brand . '</a>'
 			. ($navigation ? '<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">&#9776;</span> ' . H::e($this->label('menu')) . '</button><nav class="site-nav" id="site-nav" aria-label="Main">' . $this->links($navigation, $page, $header['menuClass'] ?? '', $header['linkClass'] ?? '') . '</nav>' : '')
 			. (isset($header['extra']) ? '<div class="header-extra">' . $this->rewrite($site->fragment($header['extra'])) . '</div>' : '')
 			. (($scheme['toggle'] ?? false) === true ? '<button class="color-toggle" type="button" aria-label="' . H::e($this->label('colorScheme')) . '" hidden><span aria-hidden="true">&#9680;</span></button>' : '')
-			. "</div></header>\n<main class=\"site-main\" id=\"main\">{$main}</main>\n"
-			. '<footer class="' . H::e(trim('site-footer ' . ($end['class'] ?? ''))) . '"><div class="container">' . $footer . '</div></footer>'
+			. '</div></header>' . $this->hook('afterNavBar', $page)
+			. "\n<main class=\"site-main\" id=\"main\">" . $this->hook('startMainContent', $page) . $main . $this->hook('endMainContent', $page) . "</main>\n"
+			. '<footer class="' . H::e(trim('site-footer ' . ($end['class'] ?? ''))) . '">' . $this->hook('startFooter', $page) . '<div class="container">' . $footer . '</div>' . $this->hook('endFooter', $page) . '</footer>'
 			. (isset($end['extra']) ? $this->rewrite($site->fragment($end['extra'])) : '')
 			. (($end['scrollTop'] ?? false) === true ? '<a class="scroll-top" href="#top" aria-label="Back to top"><span aria-hidden="true">&#8593;</span></a>' : '')
 			. '</body></html>'));

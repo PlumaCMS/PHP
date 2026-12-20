@@ -497,6 +497,7 @@ $check('author in structured data', str_contains($article, '"sameAs":["https://g
 $check('no profiles in a listing', ! str_contains($get('/blog/')['body'], 'class="profiles"'));
 
 // Fragments before and after articles
+$put('content/b.html', '<p>b</p>');
 $put('content/blocks/cta.html', '<aside class="card"><a href="/hire/">Hire</a> <pluma-year></pluma-year></aside>');
 $put('content/blocks/author.html', '<aside class="card">By <pluma-author></pluma-author></aside>');
 $put('content/blocks/own.html', '<p>Own</p>');
@@ -511,7 +512,26 @@ $body = $get('/sub/blog/shared')['body'];
 $check('collection fragments', str_contains($body, '<div class="before-article"><p>Own</p></div><div class="article-body">') && str_contains($body, '<div class="after-article"><aside class="card">By <span class="author"><a href="/sub/ann/">Ann</a></span></aside><aside class="card"><a href="/sub/hire/">Hire</a> 2026</aside></div><p class="back">'));
 $body = $get('/sub/blog/own')['body'];
 $check('article replaces them', str_contains($body, '<div class="after-article"><p>Own</p></div>') && ! str_contains($body, 'before-article') && ! str_contains($body, 'Hire'));
-$check('not on listings or pages', ! str_contains($get('/sub/blog/')['body'] . $get('/sub/')['body'], '-article"'));
+$listing = $get('/sub/blog/');
+$home = $get('/sub/');
+$check('not on listings or pages', $listing['status'] === 200 && $home['status'] === 200 && ! str_contains($listing['body'] . $home['body'], '-article"'));
+
+// Hooks
+foreach (['notice', 'top', 'end', 'copy', 'mine'] as $name) {
+	$put("content/blocks/{$name}.html", "<p>{$name}</p>");
+}
+$put('content/blocks/copy.html', '<p><a href="/legal/">copy</a> <pluma-year></pluma-year></p>');
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'K', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en',
+	'beforeNavBar' => 'content/blocks/notice.html', 'afterNavBar' => 'content/blocks/top.html', 'startMainContent' => ['content/blocks/top.html', 'content/blocks/end.html'],
+	'endMainContent' => 'content/blocks/end.html', 'startFooter' => 'content/blocks/top.html', 'endFooter' => 'content/blocks/copy.html',
+	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/b.html'], '/quiet/' => ['title' => 'Q', 'source' => 'content/b.html', 'beforeNavBar' => [], 'endMainContent' => 'content/blocks/mine.html']]]));
+$body = $get('/sub/')['body'];
+$check('around the header', str_contains($body, 'Skip to content</a><div class="before-nav-bar"><p>notice</p></div><header') && str_contains($body, '</header><div class="after-nav-bar"><p>top</p></div><main'));
+$check('inside main', str_contains($body, 'id="main"><div class="start-main-content"><p>top</p><p>end</p></div>') && str_contains($body, '<div class="end-main-content"><p>end</p></div></main>'));
+$check('inside footer', str_contains($body, '<div class="start-footer"><p>top</p></div><div class="container">') && str_contains($body, '<div class="end-footer"><p><a href="/sub/legal/">copy</a> 2026</p></div></footer>'));
+$body = $get('/sub/quiet/')['body'];
+$check('a page replaces a hook', ! str_contains($body, 'before-nav-bar') && str_contains($body, '<div class="end-main-content"><p>mine</p></div></main>') && str_contains($body, 'after-nav-bar'));
+$check('hooks on the 404 page', str_contains($get('/sub/nope')['body'], 'before-nav-bar'));
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
