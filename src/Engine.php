@@ -173,7 +173,7 @@ final class Engine
 			// PAG-9: a numbered page of a listing.
 			$page = $site->find($numbered[1] === '' ? '/' : $numbered[1], $today);
 			$number = (int) $numbered[2];
-			if ($page === null || $page->collection === null || $number < 2 || $number > $site->pageCount($page, $today)) {
+			if ($page === null || $page->collection === null || $number < 2 || $number > $site->formatPageCount($page->collection, $today)) {
 				return null;
 			}
 		}
@@ -184,7 +184,7 @@ final class Engine
 		return self::response(200, (new Export($site, $today))->render($page, $match[2], $number), [
 			'Content-Type' => Export::TYPES[$match[2]] . '; charset=utf-8',
 			'X-Robots-Tag' => 'noindex',
-			'Link' => '<' . ($page->get('canonical') ?? $site->absolute(Site::pageUrl($page->path, $number))) . '>; rel="canonical"',
+			'Link' => '<' . ($page->get('canonical') ?? $site->absolute($page->path)) . '>; rel="canonical"',
 		]);
 	}
 

@@ -62,16 +62,13 @@ final class Export
 		], static fn(mixed $value): bool => $value !== null && $value !== [] && $value !== '');
 	}
 
-	/** The public, indexable articles on one page of a listing, as the HTML page has them (PAG-9). */
+	/** The public, indexable articles on one page of a listing (PAG-9). */
 	private function listing(Page $page, string $format, int $number): array
 	{
 		$collection = $this->site->collections()[$page->collection];
-		$articles = $this->site->articles($page->collection, $this->today);
-		$pages = $this->site->pageCount($page, $this->today);
-		if (! $this->site->isDocs($page->collection)) {
-			$size = $this->site->pageSize($page->collection);
-			$articles = array_slice($articles, ($number - 1) * $size, $size);
-		}
+		$pages = $this->site->formatPageCount($page->collection, $this->today);
+		$size = $this->site->formatPageSize($page->collection);
+		$articles = array_slice($this->site->articles($page->collection, $this->today), ($number - 1) * $size, $size);
 		$link = fn(int $n): string => $this->site->absolute(Site::formatUrl(Site::pageUrl($collection['path'], $n), $format));
 		$items = [];
 		foreach ($articles as $article) {
@@ -95,7 +92,7 @@ final class Export
 		}
 
 		return array_filter([
-			'url' => $this->site->absolute(Site::pageUrl($collection['path'], $number)),
+			'url' => $this->site->absolute($collection['path']),
 			'title' => $collection['title'],
 			'description' => $collection['description'] ?? null,
 			'language' => $this->site->get('language'),

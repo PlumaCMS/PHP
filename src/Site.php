@@ -132,6 +132,17 @@ final class Site
 		return $this->collections()[$collection]['pageSize'] ?? 10;
 	}
 
+	/** Markdown and JSON have their own page size, for docs collections too (PAG-9). */
+	public function formatPageSize(string $collection): int
+	{
+		return $this->collections()[$collection]['formatPageSize'] ?? 100;
+	}
+
+	public function formatPageCount(string $collection, string $today): int
+	{
+		return max(1, (int) ceil(count($this->articles($collection, $today)) / $this->formatPageSize($collection)));
+	}
+
 	/** How many pages a listing or term page has (PAG-2). */
 	public function pageCount(Page $listing, string $today): int
 	{

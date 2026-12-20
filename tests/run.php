@@ -576,7 +576,7 @@ $check('no links where off', ! str_contains($get('/sub/off/')['body'], 'formats'
 
 // Listings in other formats are paginated like the HTML
 $put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'K', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'formats' => ['md', 'json'],
-	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 2, 'index' => 'content/blog/index.json']],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'formatPageSize' => 2, 'index' => 'content/blog/index.json']],
 	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/b.html']]]));
 $put('content/blog/index.json', json_encode(array_combine(
 	array_map(static fn($n) => "p{$n}", range(1, 5)),
@@ -585,12 +585,18 @@ $put('content/blog/index.json', json_encode(array_combine(
 $first = json_decode($get('/sub/blog.json')['body'], true);
 $second = json_decode($get('/sub/blog/page/2.json')['body'], true);
 $check('first page of a listing', array_column($first['items'], 'title') === ['Post 5', 'Post 4'] && $first['pages'] === 3 && ! isset($first['previous']) && $first['next'] === 'https://example.com/sub/blog/page/2.json');
-$check('second page of a listing', array_column($second['items'], 'title') === ['Post 3', 'Post 2'] && $second['url'] === 'https://example.com/sub/blog/page/2/' && $second['previous'] === 'https://example.com/sub/blog.json' && $second['next'] === 'https://example.com/sub/blog/page/3.json');
+$check('second page of a listing', array_column($second['items'], 'title') === ['Post 3', 'Post 2'] && $second['url'] === 'https://example.com/sub/blog/' && $second['previous'] === 'https://example.com/sub/blog.json' && $second['next'] === 'https://example.com/sub/blog/page/3.json');
 $check('Markdown pages link on', str_contains($get('/sub/blog/page/2.md')['body'], '[Previous](https://example.com/sub/blog.md)') && str_contains($get('/sub/blog/page/2.md')['body'], '[Next](https://example.com/sub/blog/page/3.md)'));
 foreach (['/sub/blog/page/1.json', '/sub/blog/page/4.json', '/sub/blog/page/02.json', '/sub/blog/page/999999999999999999999.json', '/sub/page/2.json'] as $gone) {
 	$check("no {$gone}", $get($gone)['status'] === 404);
 }
-$check('page 2 names its own formats', str_contains($get('/sub/blog/page/2/')['body'], 'href="/sub/blog/page/2.md"'));
+$check('HTML pages link the first format page', str_contains($get('/sub/blog/page/2/')['body'], 'href="/sub/blog.md"'));
+$put('site.json', str_replace(['"formatPageSize":2', '"title":"Blog"'], ['"formatPageSize":3', '"title":"Blog","layout":"docs"'], file_get_contents("{$dir}/site.json")));
+$put('content/blog/index.json', json_encode(array_combine(
+	array_map(static fn($n) => "p{$n}", range(1, 5)),
+	array_map(static fn($n) => ['title' => "Post {$n}", 'source' => 'b.html', 'order' => $n], range(1, 5)),
+)));
+$check('docs formats are paginated too', array_column(json_decode($get('/sub/blog/page/2.json')['body'], true)['items'], 'title') === ['Post 4', 'Post 5']);
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
