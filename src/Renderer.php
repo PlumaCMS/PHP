@@ -766,20 +766,57 @@ final class Renderer
 		return $own === '' ? '' : ' class="' . H::e($own) . '"';
 	}
 
-	/** @param list<array{href: string, label?: string}> $links */
+	/** @param list<array{href: string, label?: string, children?: list<array{href: string, label?: string}>}> $links */
 	private function links(array $links, Page $current, string $list = '', string $item = ''): string
 	{
 		$html = '<ul' . self::classes($list) . '>';
-		foreach ($links as $link) {
-			$target = Site::normalize($link['href']);
-			$path = Site::normalize($current->path);
-			// The home link is above every page, so it is never marked as a parent.
-			$mark = $target === $path ? 'page' : ($target !== '/' && str_starts_with($path, $target . '/') ? 'true' : '');
-			$html .= '<li><a' . self::classes($item) . ' href="' . H::url($this->site->href($link['href'])) . '"'
-				. ($mark !== '' ? ' aria-current="' . $mark . '"' : '') . '>'
-				. H::e($link['label'] ?? $this->site->titleOf($link['href']) ?? $link['href']) . '</a></li>';
+		foreach ($links as $n => $link) {
+			$children = $link['children'] ?? [];
+			$mark = $this->mark($link['href'], $current);
+			foreach ($children as $child) {
+				// A parent is marked for its children, even one outside its path.
+				$mark = $mark === '' && $this->mark($child['href'], $current) !== '' ? 'true' : $mark;
+			}
+			$html .= '<li' . ($children ? ' class="has-submenu"' : '') . '>' . $this->anchor($link, $mark, $item);
+			if ($children) {
+				$id = 'submenu-' . ($n + 1);
+				$html .= '<button class="submenu-button" type="button" aria-expanded="false" aria-controls="' . $id . '" aria-label="'
+					. H::e($this->linkText($link) . ' ' . $this->label('menu')) . '" hidden><span aria-hidden="true">&#9662;</span></button>'
+					. '<ul class="submenu" id="' . $id . '">';
+				foreach ($children as $child) {
+					$html .= '<li>' . $this->anchor($child, $this->mark($child['href'], $current), $item) . '</li>';
+				}
+				$html .= '</ul>';
+			}
+			$html .= '</li>';
 		}
 
 		return $html . '</ul>';
+	}
+
+	/** The aria-current value of a menu link: page, true for a parent, or nothing. */
+	private function mark(string $href, Page $current): string
+	{
+		$target = Site::normalize($href);
+		$path = Site::normalize($current->path);
+		if ($target === $path) {
+			return 'page';
+		}
+
+		// The home link is above every page, so it is never marked as a parent.
+		return $target !== '/' && str_starts_with($path, $target . '/') ? 'true' : '';
+	}
+
+	/** @param array{href: string, label?: string} $link */
+	private function anchor(array $link, string $mark, string $class): string
+	{
+		return '<a' . self::classes($class) . ' href="' . H::url($this->site->href($link['href'])) . '"'
+			. ($mark !== '' ? ' aria-current="' . $mark . '"' : '') . '>' . H::e($this->linkText($link)) . '</a>';
+	}
+
+	/** @param array{href: string, label?: string} $link */
+	private function linkText(array $link): string
+	{
+		return $link['label'] ?? $this->site->titleOf($link['href']) ?? $link['href'];
 	}
 }
