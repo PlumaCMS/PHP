@@ -64,7 +64,9 @@ final class Renderer
 		$content = ($template !== null ? '' : '<header class="article-header"><h1>' . H::e($page->get('title', '')) . '</h1>'
 			. ($page->get('subtitle') ? '<p class="subtitle">' . H::e($page->get('subtitle')) . '</p>' : '')
 			. $this->byline($page)
-			. '</header>') . '<div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
+			. '</header>') . $this->hook('beforeArticle', 'before-article', $page)
+			. '<div class="article-body">' . $this->body($page) . '</div>' . $this->terms($page)
+			. $this->hook('afterArticle', 'after-article', $page)
 			. ($docs ? $this->pager($page) : '<p class="back"><a href="' . H::url($this->site->href($collection['path'])) . '">'
 				. H::e($this->label('back', ['{collection}' => $collection['title']])) . '</a></p>');
 		$after = $this->below($page->parent, 'single');
@@ -73,6 +75,18 @@ final class Renderer
 		}
 
 		return $hero . $this->beside($page->parent, $page, '<article class="article">' . $content . '</article>', 'single') . $after;
+	}
+
+	/** The site's own fragments at the start or end of an article (LAY-19). */
+	private function hook(string $key, string $class, Page $page): string
+	{
+		$html = '';
+		foreach ($this->site->hooks($page, $key) as $source) {
+			// The author goes in after rewriting, so its links are not rewritten twice.
+			$html .= str_replace('<pluma-author></pluma-author>', implode(' · ', $this->author($page)), $this->rewrite($this->site->fragment($source)));
+		}
+
+		return $html === '' ? '' : "<div class=\"{$class}\">{$html}</div>";
 	}
 
 	/** A hero fragment, with the values of the page that shows it (HERO-4). */
@@ -455,22 +469,31 @@ final class Renderer
 		if ($date = $page->get('published')) {
 			$parts[] = $this->time($date);
 		}
-		$author = $page->get('author') ?? $this->site->get('author');
-		if ($name = $author['name'] ?? null) {
-			$link = fn(string $url, string $text): string => '<a href="' . H::url($this->site->href($url)) . '">' . H::e($text) . '</a>';
-			$parts[] = '<span class="author">' . (isset($author['url']) ? $link($author['url'], $name) : H::e($name)) . '</span>';
-			if ($profiles && ($social = $author['social'] ?? []) !== []) {
-				$parts[] = '<span class="profiles">' . implode(' ', array_map(
-					static fn(array $profile): string => $link($profile['url'], self::PLATFORMS[strtolower($profile['platform'])] ?? ucfirst($profile['platform'])),
-					$social,
-				)) . '</span>';
-			}
-		}
+		array_push($parts, ...$this->author($page, $profiles));
 		if (($changed = $page->get('modified')) && $changed !== $page->get('published')) {
 			$parts[] = '<span class="updated">' . str_replace('{date}', $this->time($changed), H::e($this->label('updated'))) . '</span>';
 		}
 
 		return $parts === [] ? '' : '<p class="meta">' . implode(' · ', $parts) . '</p>';
+	}
+
+	/** @return list<string> The author's name, linked if they have a URL, and their profiles. */
+	private function author(Page $page, bool $profiles = true): array
+	{
+		$author = $page->get('author') ?? $this->site->get('author');
+		if (! ($name = $author['name'] ?? null)) {
+			return [];
+		}
+		$link = fn(string $url, string $text): string => '<a href="' . H::url($this->site->href($url)) . '">' . H::e($text) . '</a>';
+		$parts = ['<span class="author">' . (isset($author['url']) ? $link($author['url'], $name) : H::e($name)) . '</span>'];
+		if ($profiles && ($social = $author['social'] ?? []) !== []) {
+			$parts[] = '<span class="profiles">' . implode(' ', array_map(
+				static fn(array $profile): string => $link($profile['url'], self::PLATFORMS[strtolower($profile['platform'])] ?? ucfirst($profile['platform'])),
+				$social,
+			)) . '</span>';
+		}
+
+		return $parts;
 	}
 
 	/** Bodies are trusted author HTML (OUT-2). Only site-relative URLs are rewritten. */

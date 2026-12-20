@@ -496,6 +496,23 @@ $check('author profiles', str_contains($article, '<span class="profiles"><a href
 $check('author in structured data', str_contains($article, '"sameAs":["https://github.com/ann"]'));
 $check('no profiles in a listing', ! str_contains($get('/blog/')['body'], 'class="profiles"'));
 
+// Fragments before and after articles
+$put('content/blocks/cta.html', '<aside class="card"><a href="/hire/">Hire</a> <pluma-year></pluma-year></aside>');
+$put('content/blocks/author.html', '<aside class="card">By <pluma-author></pluma-author></aside>');
+$put('content/blocks/own.html', '<p>Own</p>');
+$put('site.json', json_encode(['specVersion' => '0.1', 'name' => 'K', 'description' => 'D', 'url' => 'https://example.com/sub/', 'language' => 'en', 'author' => ['name' => 'Ann', 'url' => '/ann/'],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'beforeArticle' => 'content/blocks/own.html', 'afterArticle' => ['content/blocks/author.html', 'content/blocks/cta.html']]],
+	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/b.html']]]));
+$put('content/blog/index.json', json_encode([
+	'shared' => ['title' => 'Shared', 'source' => 'b.html', 'published' => '2026-01-02'],
+	'own' => ['title' => 'Own', 'source' => 'b.html', 'published' => '2026-01-01', 'beforeArticle' => [], 'afterArticle' => 'content/blocks/own.html'],
+]));
+$body = $get('/sub/blog/shared')['body'];
+$check('collection fragments', str_contains($body, '<div class="before-article"><p>Own</p></div><div class="article-body">') && str_contains($body, '<div class="after-article"><aside class="card">By <span class="author"><a href="/sub/ann/">Ann</a></span></aside><aside class="card"><a href="/sub/hire/">Hire</a> 2026</aside></div><p class="back">'));
+$body = $get('/sub/blog/own')['body'];
+$check('article replaces them', str_contains($body, '<div class="after-article"><p>Own</p></div>') && ! str_contains($body, 'before-article') && ! str_contains($body, 'Hire'));
+$check('not on listings or pages', ! str_contains($get('/sub/blog/')['body'] . $get('/sub/')['body'], '-article"'));
+
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
 	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());

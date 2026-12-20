@@ -158,10 +158,13 @@ final class Engine
 		return self::finish($method, $response);
 	}
 
-	/** @return list<string> Names of the forms in a page's hero and body. */
+	/** @return list<string> Names of the forms in a page's hero, body and article fragments. */
 	private static function formsOn(Site $site, Page $page): array
 	{
 		$html = ($page->get('hero') === null ? '' : $site->fragment($page->get('hero'))) . $site->body($page);
+		foreach ([...$site->hooks($page, 'beforeArticle'), ...$site->hooks($page, 'afterArticle')] as $source) {
+			$html .= $site->fragment($source);
+		}
 		preg_match_all(Forms::ELEMENT, $html, $found);
 
 		return $found[1];
