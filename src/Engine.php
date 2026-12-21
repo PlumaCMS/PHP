@@ -150,6 +150,10 @@ final class Engine
 				$response['headers']['Cache-Control'] = 'no-store';
 			}
 			$response['headers']['Content-Security-Policy'] = self::policy($site->get('styles', []), [...$site->get('scripts', []), ...($html === null ? [] : $page->get('scripts', []))], $analytics);
+			if (! str_starts_with($site->url, 'https://')) {
+				// OUT-4: a site served over http may load images over http too.
+				$response['headers']['Content-Security-Policy'] = str_replace("img-src 'self' https:", "img-src 'self' https: http:", $response['headers']['Content-Security-Policy']);
+			}
 			if ($renderer->turnstile) {
 				$response['headers']['Content-Security-Policy'] = self::withTurnstile($response['headers']['Content-Security-Policy']);
 			}
