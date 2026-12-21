@@ -189,7 +189,7 @@ final class Engine
 	}
 
 	/** @return list<string> Names of the forms in a page's hero, body and article fragments. */
-	private static function formsOn(Site $site, Page $page): array
+	public static function formsOn(Site $site, Page $page): array
 	{
 		$html = ($page->get('hero') === null ? '' : $site->fragment($page->get('hero'))) . $site->body($page);
 		foreach ([...$site->hooks($page, 'beforeArticle'), ...$site->hooks($page, 'afterArticle')] as $source) {

@@ -1,17 +1,20 @@
 #!/usr/bin/env php
 <?php
 
-/** Builds a deployable copy of a site: bin/build <site directory> <output directory> */
+/** Builds a deployable copy of a site: bin/build <site directory> <output directory> [--static] */
 
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/src/autoload.php';
 
 try {
-	if ($argc !== 3) {
-		throw new RuntimeException('Usage: bin/build <site directory> <output directory>');
+	$static = in_array('--static', $argv, true);
+	$args = array_values(array_diff($argv, ['--static']));
+	if (count($args) !== 3) {
+		throw new RuntimeException('Usage: bin/build <site directory> <output directory> [--static]');
 	}
-	foreach (PlumaCMS\Engine\Build::run($argv[1], $argv[2]) as $line) {
+	$lines = $static ? PlumaCMS\Engine\StaticSite::run($args[1], $args[2]) : PlumaCMS\Engine\Build::run($args[1], $args[2]);
+	foreach ($lines as $line) {
 		echo $line, "\n";
 	}
 } catch (Throwable $error) {

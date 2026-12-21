@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/src/autoload.php';
 
 use PlumaCMS\Engine\Engine;
+use PlumaCMS\Engine\StaticSite;
 
 set_error_handler(static fn(int $n, string $m, string $f, int $l) => throw new ErrorException($m, 0, $n, $f, $l));
 ini_set('error_log', '/dev/null');
@@ -607,6 +608,53 @@ $check('listing link is the page', str_contains($get('/sub/blog/')['body'], 'hre
 $put('site.json', str_replace('{"href":"/blog/"}]', '{"label":"Writing","children":[{"href":"/blog/p2","label":"Two"}]}]', file_get_contents("{$dir}/site.json")));
 $body = $get('/sub/blog/p2')['body'];
 $check('drop-down markup', str_contains($body, '<li class="has-submenu"><button class="submenu-button" type="button" aria-expanded="false" aria-controls="submenu-2" aria-current="true" disabled>Writing <span') && str_contains($body, '<ul class="submenu" id="submenu-2"><li><a href="/sub/blog/p2" aria-current="page">Two</a></li></ul>'));
+
+// Static export (STA-1 to STA-8).
+$put('site.json', json_encode([
+	'specVersion' => '0.1', 'name' => 'St', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'redirects' => ['/old' => '/about/'],
+	'formats' => ['md'],
+	'taxonomies' => ['tag' => ['title' => 'Tags', 'terms' => ['a' => 'A']]],
+	'collections' => ['blog' => ['path' => '/blog/', 'title' => 'Blog', 'pageSize' => 1, 'formatPageSize' => 1, 'formats' => ['json'], 'taxonomies' => ['tag'], 'index' => 'content/blog/index.json']],
+	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/home.html'], '/about/' => ['title' => 'About', 'source' => 'content/home.html'], '/soon/' => ['title' => 'Soon', 'source' => 'content/home.html', 'published' => '2999-01-01']],
+]));
+$put('content/home.html', '<p>Hi</p>');
+$put('content/blog/index.json', json_encode([
+	'one' => ['title' => 'One', 'source' => 'b.html', 'published' => '2026-01-01', 'terms' => ['tag' => ['a']]],
+	'two' => ['title' => 'Two', 'source' => 'b.html', 'published' => '2026-02-01'],
+]));
+$put('content/blog/b.html', '<h2>B</h2>');
+$put('public/assets/x.css', 'a{}');
+$put('public/evil.php', '<?php echo 1;');
+$out = dirname($dir) . '/static-' . basename($dir);
+mkdir($out);
+$messages = StaticSite::run($dir, $out);
+$check('static home', is_file("{$out}/index.html") && str_contains(file_get_contents("{$out}/index.html"), '<p>Hi</p>'));
+$check('static listing pages', is_file("{$out}/blog/index.html") && is_file("{$out}/blog/page/2/index.html") && ! is_file("{$out}/blog/page/3/index.html"));
+$check('static article and term', is_file("{$out}/blog/one/index.html") && is_file("{$out}/blog/tag/a/index.html"));
+$check('static formats', is_file("{$out}/index.md") && is_file("{$out}/about.md") && is_file("{$out}/blog.json") && is_file("{$out}/blog/page/2.json") && is_file("{$out}/blog/one.json"));
+$check('static discovery files', is_file("{$out}/sitemap.xml") && str_contains(file_get_contents("{$out}/robots.txt"), 'Sitemap: https://example.com/sitemap.xml'));
+$check('static 404 page', is_file("{$out}/404.html"));
+$check('static leaves out unpublished pages', ! is_dir("{$out}/soon"));
+$check('static copies assets, not code', is_file("{$out}/assets/x.css") && ! is_file("{$out}/evil.php"));
+$check('static redirects', str_contains(file_get_contents("{$out}/_redirects"), "/old /about/ 301\n/old/ /about/ 301\n"));
+$headers = file_get_contents("{$out}/_headers");
+$check('static headers', str_contains($headers, "/*\n  X-Content-Type-Options: nosniff") && str_contains($headers, "Content-Security-Policy: default-src 'self'") && str_contains($headers, "/*.json\n  X-Robots-Tag: noindex"));
+$check('static has no local-address warning for a public url', ! array_filter($messages, static fn($m) => str_contains($m, 'local address')));
+$put('content/form.html', '<pluma-form name="contact"></pluma-form>');
+$put('site.json', str_replace('"pages":{', '"pages":{"/contact/":{"title":"Contact","source":"content/form.html"},', file_get_contents("{$dir}/site.json")));
+try {
+	StaticSite::run($dir, $out);
+	$check('static refuses a form', false);
+} catch (RuntimeException $e) {
+	$check('static refuses a form', str_contains($e->getMessage(), '/contact/'));
+}
+$check('refusal leaves the earlier build alone', is_file("{$out}/index.html"));
+$swept = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($out, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+foreach ($swept as $file) {
+	$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+}
+rmdir($out);
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($files as $file) {
