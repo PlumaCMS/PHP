@@ -186,7 +186,7 @@ final class Renderer
 				'html' => $this->rewrite($this->site->fragment($widget['source'])),
 				'recent' => $this->linkList(array_map(
 					// A blog's recent articles are dated; docs are not in date order.
-					fn(Page $a) => [$a->path, $a->get('title', ''), null, $this->site->isDocs($widget['collection']) ? null : $a->get('published')],
+					fn(Page $a) => [$a->path, $a->get('title', ''), null, $this->site->isDocs($widget['collection']) ? null : $a->get('published'), $widget['dateFormat'] ?? $this->site->dateFormat($widget['collection'])],
 					array_slice(array_values($this->site->articles($widget['collection'], $this->today)), 0, $widget['count'] ?? 5),
 				)),
 				'terms' => $this->linkList($this->usedTerms($widget['collection'], $widget['taxonomy'], $widget['showCounts'] ?? false)),
@@ -225,7 +225,7 @@ final class Renderer
 			[$url, $label, $count] = [$link[0], $link[1], $link[2] ?? null];
 			$html .= '<li><a href="' . H::url($this->site->href($url)) . '">' . H::e($label) . '</a>'
 				. ($count === null ? '' : '<span class="count">' . $count . '</span>')
-				. (isset($link[3]) ? '<span class="meta">' . $this->time($link[3]) . '</span>' : '') . '</li>';
+				. (isset($link[3]) ? '<span class="meta">' . $this->time($link[3], $link[4] ?? Dates::DEFAULT) . '</span>' : '') . '</li>';
 		}
 
 		return $html === '' ? '' : "<ul>{$html}</ul>";
@@ -387,9 +387,9 @@ final class Renderer
 		return $html === '' ? '' : '<nav class="pager" aria-label="Previous and next">' . $html . '</nav>';
 	}
 
-	private function time(string $date): string
+	private function time(string $date, string $format): string
 	{
-		return '<time datetime="' . H::e($date) . '">' . H::e(date('F j, Y', strtotime($date))) . '</time>';
+		return '<time datetime="' . H::e($date) . '">' . H::e(Dates::format($date, $format)) . '</time>';
 	}
 
 	/** Links to the term pages of an article. */
@@ -481,12 +481,13 @@ final class Renderer
 	private function byline(Page $page, bool $profiles = true): string
 	{
 		$parts = [];
+		$format = $this->site->dateFormat($page->parent ?? $page->collection);
 		if ($date = $page->get('published')) {
-			$parts[] = $this->time($date);
+			$parts[] = $this->time($date, $format);
 		}
 		array_push($parts, ...$this->author($page, $profiles));
 		if (($changed = $page->get('modified')) && $changed !== $page->get('published')) {
-			$parts[] = '<span class="updated">' . str_replace('{date}', $this->time($changed), H::e($this->label('updated'))) . '</span>';
+			$parts[] = '<span class="updated">' . str_replace('{date}', $this->time($changed, $format), H::e($this->label('updated'))) . '</span>';
 		}
 
 		return $parts === [] ? '' : '<p class="meta">' . implode(' · ', $parts) . '</p>';

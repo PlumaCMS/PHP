@@ -609,6 +609,34 @@ $put('site.json', str_replace('{"href":"/blog/"}]', '{"label":"Writing","childre
 $body = $get('/sub/blog/p2')['body'];
 $check('drop-down markup', str_contains($body, '<li class="has-submenu"><button class="submenu-button" type="button" aria-expanded="false" aria-controls="submenu-2" aria-current="true" disabled>Writing <span') && str_contains($body, '<ul class="submenu" id="submenu-2"><li><a href="/sub/blog/p2" aria-current="page">Two</a></li></ul>'));
 
+// Date formats (COL-17).
+$dated = PlumaCMS\Engine\Dates::class;
+$check('date tokens', $dated::format('2026-03-05', 'MMMM D, YYYY') === 'March 5, 2026' && $dated::format('2026-03-05', 'MM/DD/YYYY') === '03/05/2026'
+	&& $dated::format('2026-12-20', 'D MMM YY') === '20 Dec 26' && $dated::format('2026-03-05', 'YYYY-MM-DD') === '2026-03-05'
+	&& $dated::format('2026-03-05', '[on] M/D') === 'on 3/5' && $dated::format('2026-03-05') === 'March 5, 2026');
+$check('a date that is not one is left alone', $dated::format('soon', 'MM/DD') === 'soon' && $dated::format('2026-02-30', 'MM/DD') === '2026-02-30');
+$put('site.json', json_encode([
+	'specVersion' => '0.1', 'name' => 'Dt', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en',
+	'dateFormat' => 'D MMM YYYY',
+	'collections' => [
+		'blog' => ['path' => '/blog/', 'title' => 'Blog', 'index' => 'content/blog/index.json', 'dateFormat' => 'MM/DD/YYYY', 'areas' => [['area' => 'main', 'position' => 'side']]],
+		'news' => ['path' => '/news/', 'title' => 'News', 'index' => 'content/news/index.json'],
+	],
+	'widgets' => ['main' => [
+		['type' => 'recent', 'collection' => 'blog'],
+		['type' => 'recent', 'collection' => 'blog', 'dateFormat' => 'M/D/YY'],
+		['type' => 'recent', 'collection' => 'news'],
+	]],
+	'pages' => ['/' => ['title' => 'Home', 'source' => 'content/home.html']],
+]));
+$put('content/blog/index.json', json_encode(['one' => ['title' => 'One', 'source' => 'b.html', 'published' => '2026-03-05', 'modified' => '2026-04-09']]));
+$put('content/news/index.json', json_encode(['n' => ['title' => 'N', 'source' => 'b.html', 'published' => '2026-03-05']]));
+$page = Engine::handle($dir, 'GET', '/blog/one', null, '2026-12-05')['body'];
+$check('the collection sets its own dates', str_contains($page, '<time datetime="2026-03-05">03/05/2026</time>') && str_contains($page, '<time datetime="2026-04-09">04/09/2026</time>'));
+$check('a widget inherits the collection', substr_count($page, '<span class="meta"><time datetime="2026-03-05">03/05/2026</time>') === 1);
+$check('a widget has its own', str_contains($page, '<span class="meta"><time datetime="2026-03-05">3/5/26</time>'));
+$check('another collection takes the site format', str_contains($page, '<span class="meta"><time datetime="2026-03-05">5 Mar 2026</time>'));
+
 // OUT-4: the policy follows the site's own protocol.
 $check('https site blocks http images', str_contains(Engine::handle($dir, 'GET', '/sub/', 'https://example.com/sub/', '2026-12-05')['headers']['Content-Security-Policy'], "img-src 'self' https: data:"));
 $check('http site allows http images', str_contains(Engine::handle($dir, 'GET', '/sub/', 'http://example.com/sub/', '2026-12-05')['headers']['Content-Security-Policy'], "img-src 'self' https: http: data:"));

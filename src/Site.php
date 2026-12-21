@@ -52,6 +52,12 @@ final class Site
 		return ($now ?? new DateTimeImmutable())->setTimezone($zone)->format('Y-m-d');
 	}
 
+	/** How dates are written: the collection's setting, else the site's, else December 20, 2026 (COL-17). */
+	public function dateFormat(?string $collection = null): string
+	{
+		return ($collection === null ? null : $this->collections()[$collection]['dateFormat'] ?? null) ?? $this->get('dateFormat') ?? Dates::DEFAULT;
+	}
+
 	/** @return array<string, array<string, mixed>> */
 	public function collections(): array
 	{
