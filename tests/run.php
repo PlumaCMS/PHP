@@ -649,6 +649,31 @@ $check('static headers', str_contains($headers, "/*\n  X-Content-Type-Options: n
 $apache = file_get_contents("{$out}/.htaccess");
 $check('static apache file', str_contains($apache, 'ErrorDocument 404 /404.html') && str_contains($apache, 'Header always set X-Frame-Options "DENY"')
 	&& str_contains($apache, 'RedirectMatch 301 "^/old/?$" "/about/"') && str_contains($apache, 'DirectoryIndex index.html') && str_contains($apache, 'Require all denied'));
+$dynamic = dirname($dir) . '/dyn-' . basename($dir);
+mkdir($dynamic);
+$before = file_get_contents("{$dir}/site.json");
+PlumaCMS\Engine\Build::run($dir, $dynamic, 'https://prod.example/');
+$check('--url is written into the build copy of site.json', (json_decode(file_get_contents("{$dynamic}/site/site.json"), true)['url'] ?? '') === 'https://prod.example/');
+$check('--url leaves the site alone', file_get_contents("{$dir}/site.json") === $before);
+file_put_contents("{$dynamic}/.env", "PLUMA_SITE_URL=https://kept.example/\n");
+$again = PlumaCMS\Engine\Build::run($dir, $dynamic, 'https://prod.example/');
+$check('a deployment .env that disagrees is reported', array_filter($again, static fn($m) => str_contains($m, 'wins over --url')) !== []);
+unlink("{$dynamic}/.env");
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dynamic, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
+	$f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+}
+rmdir($dynamic);
+$other = dirname($dir) . '/static2-' . basename($dir);
+mkdir($other);
+StaticSite::run($dir, $other, 'https://other.example/shop/');
+$check('--url sets the address for the build', str_contains(file_get_contents("{$other}/sitemap.xml"), '<loc>https://other.example/shop/about/</loc>')
+	&& str_contains(file_get_contents("{$other}/robots.txt"), 'Sitemap: https://other.example/shop/sitemap.xml')
+	&& str_contains(file_get_contents("{$other}/index.html"), '<link rel="canonical" href="https://other.example/shop/">')
+	&& str_contains(file_get_contents("{$other}/.htaccess"), 'ErrorDocument 404 /shop/404.html'));
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($other, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
+	$f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+}
+rmdir($other);
 $check('static has no local-address warning for a public url', ! array_filter($messages, static fn($m) => str_contains($m, 'local address')));
 $put('content/form.html', '<pluma-form name="contact"></pluma-form>');
 $put('site.json', str_replace('"pages":{', '"pages":{"/contact/":{"title":"Contact","source":"content/form.html"},', file_get_contents("{$dir}/site.json")));

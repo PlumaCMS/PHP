@@ -13,10 +13,11 @@ use RuntimeException;
 final class StaticSite
 {
 	/** @return list<string> Messages for the person building. */
-	public static function run(string $siteDir, string $output): array
+	public static function run(string $siteDir, string $output, ?string $url = null): array
 	{
+		// The address given for this build, else the site's own .env, else site.json (STA-8).
 		$env = Env::load($siteDir . '/.env');
-		$site = Site::load($siteDir, $env->get('PLUMA_SITE_URL'));
+		$site = Site::load($siteDir, $url ?? $env->get('PLUMA_SITE_URL'));
 		$today = $site->today();
 		self::refuseServerFeatures($site, $today);
 		$output = Build::target($site, $output, dirname(__DIR__));

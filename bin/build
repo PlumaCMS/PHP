@@ -1,19 +1,30 @@
 #!/usr/bin/env php
 <?php
 
-/** Builds a deployable copy of a site: bin/build <site directory> <output directory> [--static] */
+/** Builds a deployable copy of a site: bin/build <site directory> <output directory> [--static] [--url <public address>] */
 
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/src/autoload.php';
 
 try {
-	$static = in_array('--static', $argv, true);
-	$args = array_values(array_diff($argv, ['--static']));
-	if (count($args) !== 3) {
-		throw new RuntimeException('Usage: bin/build <site directory> <output directory> [--static]');
+	$usage = 'Usage: bin/build <site directory> <output directory> [--static] [--url <public address>]';
+	$static = false;
+	$url = null;
+	$args = [];
+	for ($i = 1; $i < $argc; $i++) {
+		if ($argv[$i] === '--static') {
+			$static = true;
+		} elseif ($argv[$i] === '--url' || str_starts_with($argv[$i], '--url=')) {
+			$url = $argv[$i] === '--url' ? ($argv[++$i] ?? '') : substr($argv[$i], 6);
+		} else {
+			$args[] = $argv[$i];
+		}
 	}
-	$lines = $static ? PlumaCMS\Engine\StaticSite::run($args[1], $args[2]) : PlumaCMS\Engine\Build::run($args[1], $args[2]);
+	if (count($args) !== 2 || $url === '') {
+		throw new RuntimeException($usage);
+	}
+	$lines = $static ? PlumaCMS\Engine\StaticSite::run($args[0], $args[1], $url) : PlumaCMS\Engine\Build::run($args[0], $args[1], $url);
 	foreach ($lines as $line) {
 		echo $line, "\n";
 	}
