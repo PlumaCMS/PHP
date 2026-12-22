@@ -2,7 +2,7 @@
   "name": "plumacms/engine-php",
   "description": "PHP reference engine for Pluma CMS",
   "type": "library",
-  "license": "proprietary",
+  "license": "MIT",
   "require": {
     "php": "^8.3",
     "ext-json": "*",

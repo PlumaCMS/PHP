@@ -15,7 +15,7 @@ scripts below.
 A site names the engine in its `composer.json` and loads it through `vendor/autoload.php`;
 `pluma create site --engine php` writes both. Update the engine with `composer update plumacms/engine-php`.
 Commit `composer.json` and `composer.lock`, never `vendor/`. `vendor/bin/pluma-site [port]` previews the
-site from its own directory. The package is fetched from the git repository until it is on Packagist.
+site from its own directory. The package is on [Packagist](https://packagist.org/packages/plumacms/engine-php).
 
 ## Local preview
 
