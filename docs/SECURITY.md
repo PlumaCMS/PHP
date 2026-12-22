@@ -9,4 +9,4 @@ in the PlumaSpec project). The specification owns the rules; these notes do not 
 | OUT-1 | Standard components render from declarative definitions, so the engine escapes. Native PHP templates are an escape hatch, with a static check that rejects unescaped `echo` (proposed). |
 | PW-1 | `password_hash()` and `password_verify()`. |
 
-The VelocityPHP LockDown component, including `GlobalSanitizer`, and the Meta component are not used.
+No sanitizer or metadata component from an earlier framework is used. The engine escapes its own output (OUT-1).
