@@ -31,9 +31,15 @@ final class Site
 		if (($data['specVersion'] ?? null) !== self::SPEC) {
 			throw new RuntimeException('This engine supports specVersion ' . self::SPEC);
 		}
-		$url = $urlOverride ?: ($data['url'] ?? '');
-		if (! is_string($url) || ! preg_match('#^https?://[^?\#]+$#', $url)) {
-			throw new RuntimeException('site.url must be an http or https URL');
+		if (array_key_exists('url', $data)) {
+			throw new RuntimeException('site.json must not have a url. Set PLUMA_SITE_URL in .env instead.');
+		}
+		$url = (string) ($urlOverride ?: Env::load($root . '/.env')->get('PLUMA_SITE_URL'));
+		if ($url === '') {
+			throw new RuntimeException('The site has no address. Set PLUMA_SITE_URL in .env, for example PLUMA_SITE_URL=https://example.com/');
+		}
+		if (! preg_match('#^https?://[^?\#]+$#', $url)) {
+			throw new RuntimeException('PLUMA_SITE_URL must be an http or https URL');
 		}
 
 		return new self($root, $data, rtrim($url, '/') . '/');

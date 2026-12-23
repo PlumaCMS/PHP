@@ -41,7 +41,9 @@ final class Build
 			$messages[] = 'warning: PHPMailer is not installed in the engine, so forms in this build cannot send. Run composer install there.';
 		}
 		self::copy($site->root . '/content', $output . '/site/content', $messages);
-		self::writeSite($site, $output . '/site/site.json', $url);
+		if (! copy($site->root . '/site.json', $output . '/site/site.json')) {
+			throw new RuntimeException('Could not copy site.json');
+		}
 		self::mkdir($output . '/public');
 		if (is_dir($site->root . '/public')) {
 			self::copy($site->root . '/public', $output . '/public', $messages);
@@ -49,33 +51,29 @@ final class Build
 		copy($engine . '/templates/index.php', $output . '/public/index.php');
 		copy($engine . '/templates/htaccess', $output . '/public/.htaccess');
 
+		// The deployment's own .env keeps the address, so a rebuild without --url does not lose it.
 		$kept = Env::load($output . '/.env')->get('PLUMA_SITE_URL');
-		if ($url !== null && $kept !== null && rtrim($kept, '/') !== rtrim($site->url, '/')) {
-			$messages[] = "warning: {$output}/.env sets PLUMA_SITE_URL to {$kept}, which wins over --url. Remove it there to use {$site->url}.";
+		if ($kept === null) {
+			self::setAddress($output . '/.env', $site->url);
+		} elseif ($url !== null && rtrim($kept, '/') !== rtrim($site->url, '/')) {
+			$messages[] = "warning: {$output}/.env sets PLUMA_SITE_URL to {$kept}, which wins over --url. Change it there to use {$site->url}.";
 		}
 		if (in_array(parse_url($site->url, PHP_URL_HOST), ['localhost', '127.0.0.1'], true)) {
-			$messages[] = 'warning: site.url is a local address. Set the public URL, or PLUMA_SITE_URL in ' . $output . '/.env.';
+			$messages[] = 'warning: the site address is local. Set the public URL with --url, or PLUMA_SITE_URL in ' . $output . '/.env.';
 		}
 		$messages[] = "built {$output}; point the web server's document root at {$output}/public";
 
 		return $messages;
 	}
 
-	/**
-	 * Copies site.json into the build. With an address for this build, the copy carries it and the
-	 * site's own file is left as it is (DST-8). The site's .env is never copied: it holds this
-	 * machine's secrets, and a deployment keeps its own.
-	 */
-	private static function writeSite(Site $site, string $to, ?string $url): void
+	/** Adds PLUMA_SITE_URL to a deployment's .env, which is never copied from the site: it holds that machine's secrets. */
+	private static function setAddress(string $file, string $url): void
 	{
-		if ($url === null) {
-			copy($site->root . '/site.json', $to);
-
-			return;
+		$old = is_file($file) ? (string) file_get_contents($file) : '';
+		$old = $old === '' || str_ends_with($old, "\n") ? $old : $old . "\n";
+		if (file_put_contents($file, $old . 'PLUMA_SITE_URL=' . $url . "\n") === false) {
+			throw new RuntimeException("Could not write {$file}");
 		}
-		$data = json_decode((string) file_get_contents($site->root . '/site.json'), true, 64, JSON_THROW_ON_ERROR);
-		$data['url'] = $site->url;
-		file_put_contents($to, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
 	}
 
 	/**

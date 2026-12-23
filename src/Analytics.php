@@ -29,7 +29,7 @@ final class Analytics
 	 */
 	public static function of(Site $site): array
 	{
-		$host = strtolower((string) parse_url((string) $site->get('url', ''), PHP_URL_HOST));
+		$host = strtolower((string) parse_url($site->url, PHP_URL_HOST));
 		if ($host === '' || preg_match('~^(localhost|127(\.[0-9]+){3}|\[::1\]|.+\.(localhost|test))$~D', $host) === 1) {
 			return [];
 		}

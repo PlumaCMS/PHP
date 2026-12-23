@@ -15,9 +15,8 @@ final class StaticSite
 	/** @return list<string> Messages for the person building. */
 	public static function run(string $siteDir, string $output, ?string $url = null): array
 	{
-		// The address given for this build, else the site's own .env, else site.json (STA-8).
-		$env = Env::load($siteDir . '/.env');
-		$site = Site::load($siteDir, $url ?? $env->get('PLUMA_SITE_URL'));
+		// The address given for this build, else the site's own .env.
+		$site = Site::load($siteDir, $url);
 		$today = $site->today();
 		self::refuseServerFeatures($site, $today);
 		$output = Build::target($site, $output, dirname(__DIR__));
@@ -94,10 +93,10 @@ final class StaticSite
 			}
 		}
 		if ($base !== '') {
-			$messages[] = "warning: site.url has the path {$base}/, so serve this folder from there. _redirects and _headers expect the root; .htaccess carries the path.";
+			$messages[] = "warning: the site address has the path {$base}/, so serve this folder from there. _redirects and _headers expect the root; .htaccess carries the path.";
 		}
 		if (in_array(parse_url($site->url, PHP_URL_HOST), ['localhost', '127.0.0.1'], true)) {
-			$messages[] = 'warning: site.url is a local address, so every link and the sitemap point to it. Set the public URL, or PLUMA_SITE_URL in the site\'s .env.';
+			$messages[] = 'warning: the site address is local, so every link and the sitemap point to it. Set the public URL with --url, or PLUMA_SITE_URL in the site\'s .env.';
 		}
 		$messages[] = 'built ' . count($written) . " pages in {$output} for {$today}; build again to publish posts dated later";
 

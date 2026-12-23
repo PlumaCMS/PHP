@@ -24,7 +24,7 @@ bin/serve /path/to/site [port]
 php tests/run.php
 ```
 
-`PLUMA_SITE_URL` overrides `site.url` per environment; `bin/serve` sets it to localhost.
+The site's address is `PLUMA_SITE_URL`, set in the site's `.env` (never in `site.json`, which can then be committed). `bin/serve` sets it to localhost for the preview.
 The router is for PHP's built-in server only.
 
 ## Run a site under your own web server
@@ -69,8 +69,8 @@ location ~ /\.(?!well-known/) { return 404; }
 
 The Apache setup has been tested; the nginx example has not.
 
-`PLUMA_SITE_URL` overrides `site.url`. Set it in the server environment or in `.env` at the top of the
-build output, which rebuilding keeps.
+`PLUMA_SITE_URL` is the site's address. Set it in the server environment or in `.env` at the top of the
+build output, which rebuilding keeps. `bin/build --url` writes it there when the file has none.
 
 Validate sites with `pluma validate`. The engine expects a valid site and does only the checks
 it needs to stay safe.

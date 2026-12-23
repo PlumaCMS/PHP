@@ -16,6 +16,12 @@ $put = static function (string $name, string $data) use ($dir): void {
 	if (! is_dir($parent)) {
 		mkdir($parent, 0o755, true);
 	}
+	if ($name === 'site.json' && is_array($site = json_decode($data, true)) && isset($site['url'])) {
+		// The address lives in .env, never in site.json.
+		file_put_contents("{$dir}/.env", 'PLUMA_SITE_URL=' . $site['url'] . "\n");
+		unset($site['url']);
+		$data = json_encode($site);
+	}
 	file_put_contents("{$dir}/{$name}", $data);
 };
 $put('site.json', json_encode([
@@ -122,7 +128,23 @@ putenv('PLUMA_SITE_URL');
 $put('.env', "broken secretvalue\n");
 $r = $get('/');
 $check('bad .env fails closed', $r['status'] === 500 && ! str_contains($r['body'], 'secretvalue'));
+$put('.env', "PLUMA_SITE_URL=https://example.com/sub/\n");
+
+$was = file_get_contents("{$dir}/site.json");
+file_put_contents("{$dir}/site.json", json_encode(['url' => 'https://example.com/'] + json_decode($was, true)));
+$r = $get('/');
+$check('a url in site.json is refused', $r['status'] === 500);
+file_put_contents("{$dir}/site.json", $was);
 unlink("{$dir}/.env");
+$r = $get('/');
+$check('no address is refused, with a way to fix it', $r['status'] === 500);
+try {
+	PlumaCMS\Engine\Site::load($dir);
+	$check('no address names PLUMA_SITE_URL', false);
+} catch (RuntimeException $error) {
+	$check('no address names PLUMA_SITE_URL', str_contains($error->getMessage(), 'PLUMA_SITE_URL'));
+}
+$put('.env', "PLUMA_SITE_URL=https://example.com/sub/\n");
 
 $check('post refused', $get('/', 'POST')['status'] === 405);
 $check('head has no body', $get('/', 'HEAD')['body'] === '');
@@ -451,11 +473,13 @@ $check('sitemap lists only the first page', ! str_contains($get('/sitemap.xml')[
 $entry = sys_get_temp_dir() . '/pluma-entry-' . bin2hex(random_bytes(6));
 mkdir("{$entry}/content", 0o755, true);
 file_put_contents("{$entry}/content/h.html", '<p>hi</p>');
-file_put_contents("{$entry}/site.json", json_encode(['specVersion' => '0.1', 'name' => 'E', 'description' => 'D', 'url' => 'https://example.com/', 'language' => 'en', 'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html']]]));
+file_put_contents("{$entry}/.env", "PLUMA_SITE_URL=https://example.com/\n");
+file_put_contents("{$entry}/site.json", json_encode(['specVersion' => '0.1', 'name' => 'E', 'description' => 'D', 'language' => 'en', 'pages' => ['/' => ['title' => 'H', 'source' => 'content/h.html']]]));
 $r = PlumaCMS\Engine\Entry::respond($entry, ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 $check('entry helper', $r['status'] === 200 && str_contains($r['body'], '<p>hi</p>'));
 unlink("{$entry}/content/h.html");
 unlink("{$entry}/site.json");
+unlink("{$entry}/.env");
 rmdir("{$entry}/content");
 rmdir($entry);
 
@@ -681,7 +705,7 @@ $dynamic = dirname($dir) . '/dyn-' . basename($dir);
 mkdir($dynamic);
 $before = file_get_contents("{$dir}/site.json");
 PlumaCMS\Engine\Build::run($dir, $dynamic, 'https://prod.example/');
-$check('--url is written into the build copy of site.json', (json_decode(file_get_contents("{$dynamic}/site/site.json"), true)['url'] ?? '') === 'https://prod.example/');
+$check('--url is written to the deployment .env, not site.json', file_get_contents("{$dynamic}/.env") === "PLUMA_SITE_URL=https://prod.example/\n" && ! isset(json_decode(file_get_contents("{$dynamic}/site/site.json"), true)['url']));
 $check('--url leaves the site alone', file_get_contents("{$dir}/site.json") === $before);
 file_put_contents("{$dynamic}/.env", "PLUMA_SITE_URL=https://kept.example/\n");
 $again = PlumaCMS\Engine\Build::run($dir, $dynamic, 'https://prod.example/');
